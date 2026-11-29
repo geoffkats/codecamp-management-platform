@@ -12,11 +12,27 @@ use Illuminate\Support\Str;
             </p>
         </div>
         @if(auth()->user()->can('grade_submissions'))
-            <a href="{{ route('grades.index') }}" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium transition-colors">
-                View All Grades
-            </a>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" wire:click="$set('filter', 'pending')" class="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-medium transition-colors text-sm">
+                    Pending to mark
+                </button>
+                <a href="{{ route('grades.index') }}" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium transition-colors text-sm">
+                    View All Grades
+                </a>
+            </div>
         @endif
     </div>
+
+    @if(session()->has('message'))
+        <div class="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-green-800 dark:border-green-700 dark:bg-green-900/20 dark:text-green-200">
+            {{ session('message') }}
+        </div>
+    @endif
+    @if(session()->has('error'))
+        <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800 dark:border-red-700 dark:bg-red-900/20 dark:text-red-200">
+            {{ session('error') }}
+        </div>
+    @endif
 
     {{-- Stats Cards --}}
     <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -126,8 +142,8 @@ use Illuminate\Support\Str;
             </div>
         </div>
 
-        @if($courses->count() > 0)
-            <div class="mt-4 flex flex-wrap gap-4">
+        <div class="mt-4 flex flex-wrap gap-4">
+            @if($courses->count() > 0)
                 <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Filter by Course</label>
                     <select wire:model.live="courseId" class="w-full md:w-64 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-white">
@@ -137,7 +153,8 @@ use Illuminate\Support\Str;
                         @endforeach
                     </select>
                 </div>
-                @if(($showCampFilter ?? true) && $camps->count() > 0)
+            @endif
+            @if(($showCampFilter ?? true) && $camps->count() > 0)
                 <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Filter by Camp</label>
                     <select wire:model.live="campId" class="w-full md:w-64 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-white">
@@ -147,44 +164,88 @@ use Illuminate\Support\Str;
                         @endforeach
                     </select>
                 </div>
-                @endif
+            @endif
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Recently submitted</label>
+                <select wire:model.live="recentDays" class="w-full md:w-56 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-white">
+                    <option value="">Any time</option>
+                    <option value="1">Last 24 hours</option>
+                    <option value="7">Last 7 days</option>
+                    <option value="14">Last 14 days</option>
+                    <option value="30">Last 30 days</option>
+                </select>
             </div>
-        @endif
+        </div>
     </div>
 
     {{-- Submissions List --}}
     @if($submissions->count() > 0)
         {{-- Sort Header --}}
         <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 p-4">
-            <div class="flex items-center gap-4 text-sm font-medium text-gray-600 dark:text-gray-400">
-                <span>Sort by:</span>
-                <button wire:click="sort('submitted_at')" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
-                    Date
-                    @if($sortBy === 'submitted_at')
-                        <span class="ml-1">{{ $sortOrder === 'asc' ? '↑' : '↓' }}</span>
-                    @endif
-                </button>
-                <button wire:click="sort('title')" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
-                    Title
-                    @if($sortBy === 'title')
-                        <span class="ml-1">{{ $sortOrder === 'asc' ? '↑' : '↓' }}</span>
-                    @endif
-                </button>
-                <button wire:click="sort('due_date')" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
-                    Due Date
-                    @if($sortBy === 'due_date')
-                        <span class="ml-1">{{ $sortOrder === 'asc' ? '↑' : '↓' }}</span>
-                    @endif
-                </button>
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex items-center gap-4 text-sm font-medium text-gray-600 dark:text-gray-400">
+                    <span>Sort by:</span>
+                    <button wire:click="sort('submitted_at')" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
+                        Date
+                        @if($sortBy === 'submitted_at')
+                            <span class="ml-1">{{ $sortOrder === 'asc' ? '↑' : '↓' }}</span>
+                        @endif
+                    </button>
+                    <button wire:click="sort('title')" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
+                        Title
+                        @if($sortBy === 'title')
+                            <span class="ml-1">{{ $sortOrder === 'asc' ? '↑' : '↓' }}</span>
+                        @endif
+                    </button>
+                    <button wire:click="sort('due_date')" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
+                        Due Date
+                        @if($sortBy === 'due_date')
+                            <span class="ml-1">{{ $sortOrder === 'asc' ? '↑' : '↓' }}</span>
+                        @endif
+                    </button>
+                </div>
+                @if($canBulkGrade)
+                    <div class="flex flex-wrap items-center gap-2 text-sm">
+                        <button type="button" wire:click="selectPendingOnPage" class="rounded-lg border border-gray-300 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">
+                            Select pending on page
+                        </button>
+                        <button type="button" wire:click="selectAllPendingFiltered" class="rounded-lg border border-orange-300 px-3 py-1.5 font-medium text-orange-700 hover:bg-orange-50 dark:border-orange-700 dark:text-orange-300 dark:hover:bg-orange-900/20">
+                            Select all pending in filters
+                        </button>
+                        @if($selectedCount > 0)
+                            <button type="button" wire:click="clearSelection" class="rounded-lg px-3 py-1.5 font-medium text-gray-500 hover:text-gray-800 dark:hover:text-white">
+                                Clear
+                            </button>
+                        @endif
+                    </div>
+                @endif
             </div>
         </div>
 
-        <div class="space-y-4">
+        <div class="space-y-4 {{ $selectedCount > 0 ? 'pb-28' : '' }}">
             @foreach($submissions as $sub)
-                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 hover:shadow-xl transition-all duration-300 overflow-hidden">
+                @php
+                    $rowKey = $sub['type'].':'.$sub['id'];
+                    $isSelected = in_array($rowKey, $selected, true);
+                    $isPending = !$sub['graded_at'] && $sub['status'] !== 'draft';
+                @endphp
+                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg border {{ $isSelected ? 'border-orange-400 ring-2 ring-orange-200 dark:ring-orange-900/40' : 'border-gray-200 dark:border-gray-700' }} hover:shadow-xl transition-all duration-300 overflow-hidden">
                     <div class="p-6">
                         <div class="flex items-start justify-between gap-4">
-                            <div class="flex-1">
+                            <div class="flex flex-1 gap-3">
+                                @if($canBulkGrade)
+                                    <div class="pt-1">
+                                        <input
+                                            type="checkbox"
+                                            value="{{ $rowKey }}"
+                                            wire:model.live="selected"
+                                            @disabled(!$isPending && !$isSelected)
+                                            class="size-5 rounded border-gray-300 text-orange-600 focus:ring-orange-500 disabled:opacity-40"
+                                            aria-label="Select submission"
+                                        >
+                                    </div>
+                                @endif
+                                <div class="flex-1">
                                 {{-- Header with badges --}}
                                 <div class="flex items-start gap-3 mb-3">
                                     <div class="flex-1">
@@ -322,6 +383,7 @@ use Illuminate\Support\Str;
                                         @endif
                                     </div>
                                 </div>
+                                </div>
                             </div>
 
                             {{-- Actions --}}
@@ -383,6 +445,83 @@ use Illuminate\Support\Str;
                     You haven't submitted any assignments yet.
                 @endif
             </p>
+        </div>
+    @endif
+
+    @if($canBulkGrade && $selectedCount > 0)
+        <div class="fixed inset-x-0 bottom-5 z-40 flex justify-center px-4">
+            <div class="flex max-w-full flex-wrap items-center gap-2 rounded-2xl bg-zinc-900 px-3 py-2.5 text-white shadow-2xl shadow-gray-900/30 ring-1 ring-white/10">
+                <span class="flex items-center gap-2 pl-1 pr-2 text-sm font-semibold">
+                    <span class="flex h-7 min-w-7 items-center justify-center rounded-lg bg-orange-500 px-1.5 text-xs font-extrabold">{{ $selectedCount }}</span>
+                    selected
+                </span>
+                <span class="hidden h-6 w-px bg-white/15 sm:block"></span>
+                <button type="button" wire:click="openBulkGrade" class="inline-flex items-center gap-1.5 rounded-xl bg-orange-500 px-3 py-2 text-sm font-semibold hover:bg-orange-600">
+                    Mark selected
+                </button>
+                <button type="button" wire:click="clearSelection" class="inline-flex items-center rounded-xl px-3 py-2 text-sm font-semibold hover:bg-white/10">
+                    Clear
+                </button>
+            </div>
+        </div>
+    @endif
+
+    @if($canBulkGrade && $showBulkGrade)
+        <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 sm:items-center" wire:click.self="$set('showBulkGrade', false)">
+            <div class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl dark:bg-zinc-900" @click.stop>
+                <div class="mb-4 flex items-start justify-between gap-3">
+                    <div>
+                        <h3 class="text-lg font-bold text-gray-900 dark:text-white">Mark {{ $selectedCount }} submission{{ $selectedCount === 1 ? '' : 's' }}</h3>
+                        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Applies the same percentage to each selected item’s own max score. Use individual Grade for per-question marks.</p>
+                    </div>
+                    <button type="button" wire:click="$set('showBulkGrade', false)" class="text-gray-400 hover:text-gray-700 dark:hover:text-white">✕</button>
+                </div>
+
+                <div class="space-y-4">
+                    <div>
+                        <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">Score preset</label>
+                        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                            @foreach(['full' => 'Full marks', 'pass' => 'Pass 70%', 'fail' => 'Zero', 'custom' => 'Custom %'] as $value => $label)
+                                <button type="button"
+                                    wire:click="setBulkPreset('{{ $value }}')"
+                                    class="rounded-lg border px-3 py-2 text-sm font-semibold {{ $bulkPreset === $value ? 'border-orange-500 bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300' : 'border-gray-200 text-gray-700 dark:border-zinc-700 dark:text-gray-200' }}">
+                                    {{ $label }}
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    @if($bulkPreset === 'custom')
+                        <div>
+                            <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">Percentage</label>
+                            <input type="number" min="0" max="100" step="1" wire:model="bulkPercentage"
+                                class="w-full rounded-lg border border-gray-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white">
+                        </div>
+                    @else
+                        <p class="text-sm text-gray-600 dark:text-gray-300">
+                            Will apply <span class="font-bold">{{ $bulkPercentage }}%</span> of each submission’s max score.
+                        </p>
+                    @endif
+
+                    <div>
+                        <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">Shared feedback (optional)</label>
+                        <textarea wire:model="bulkFeedback" rows="3" placeholder="Great work — keep practising!"
+                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950 dark:text-white"></textarea>
+                    </div>
+
+                    <div class="flex flex-wrap justify-end gap-2 pt-2">
+                        <button type="button" wire:click="$set('showBulkGrade', false)" class="rounded-lg px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-zinc-800">
+                            Cancel
+                        </button>
+                        <button type="button"
+                            wire:click="applyBulkGrades"
+                            wire:confirm="Apply {{ $bulkPercentage }}% to {{ $selectedCount }} selected submission(s)?"
+                            class="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700">
+                            Apply grades
+                        </button>
+                    </div>
+                </div>
+            </div>
         </div>
     @endif
 </div>

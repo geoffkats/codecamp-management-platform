@@ -4,12 +4,15 @@ namespace App\Livewire\Submissions;
 
 use App\Models\AssignmentSubmission;
 use App\Models\AssessmentAttempt;
-use App\Models\Assessment;
 use App\Models\CodeCamp;
-use App\Models\CourseEnrollment;
+use App\Models\Grade;
+use App\Services\Assessments\AttemptGradeRecorder;
+use App\Services\TrainerSubmissionQueue;
+use App\Support\LetterGrade;
 use App\Support\ProgramScope;
+use App\Support\SubmissionAccess;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Livewire\Attributes\Layout;
@@ -37,9 +40,18 @@ class Index extends Component
     public $submissionType = 'all'; // 'all', 'assignment', 'assessment'
     public $courseId = null;
     public $campId = null;
+    public $recentDays = ''; // '', '1', '7', '14', '30'
     public $sortBy = 'submitted_at'; // 'submitted_at', 'due_date', 'title'
     public $sortOrder = 'desc';
     public $currentPage = 1;
+
+    /** @var array<int, string> keys like "assignment:12" / "assessment:34" */
+    public array $selected = [];
+
+    public bool $showBulkGrade = false;
+    public string $bulkPreset = 'full'; // full|pass|fail|custom
+    public $bulkPercentage = 100;
+    public string $bulkFeedback = '';
 
     protected $queryString = [
         'search' => ['except' => ''],
@@ -47,6 +59,7 @@ class Index extends Component
         'submissionType' => ['except' => 'all'],
         'courseId' => ['except' => null],
         'campId' => ['except' => null],
+        'recentDays' => ['except' => ''],
     ];
 
     public function previousPage()
@@ -69,26 +82,37 @@ class Index extends Component
     public function updatingSearch()
     {
         $this->currentPage = 1;
+        $this->clearSelection();
     }
 
     public function updatingFilter()
     {
         $this->currentPage = 1;
+        $this->clearSelection();
     }
 
     public function updatingSubmissionType()
     {
         $this->currentPage = 1;
+        $this->clearSelection();
     }
 
     public function updatingCourseId()
     {
         $this->currentPage = 1;
+        $this->clearSelection();
     }
 
     public function updatingCampId()
     {
         $this->currentPage = 1;
+        $this->clearSelection();
+    }
+
+    public function updatingRecentDays()
+    {
+        $this->currentPage = 1;
+        $this->clearSelection();
     }
 
     public function sort($field)
@@ -98,6 +122,259 @@ class Index extends Component
         } else {
             $this->sortBy = $field;
             $this->sortOrder = 'asc';
+        }
+    }
+
+    public function selectionKey(string $type, int $id): string
+    {
+        return $type.':'.$id;
+    }
+
+    public function toggleSelected(string $type, int $id): void
+    {
+        if (! Auth::user()?->can('grade_submissions')) {
+            return;
+        }
+
+        $key = $this->selectionKey($type, $id);
+        if (in_array($key, $this->selected, true)) {
+            $this->selected = array_values(array_filter($this->selected, fn ($k) => $k !== $key));
+        } else {
+            $this->selected[] = $key;
+        }
+    }
+
+    public function clearSelection(): void
+    {
+        $this->selected = [];
+        $this->showBulkGrade = false;
+    }
+
+    public function selectPendingOnPage(): void
+    {
+        if (! Auth::user()?->can('grade_submissions')) {
+            return;
+        }
+
+        $keys = $this->buildFilteredSubmissions()
+            ->filter(fn ($sub) => $sub['graded_at'] === null && $sub['status'] !== 'draft')
+            ->forPage($this->currentPage, 15)
+            ->map(fn ($sub) => $this->selectionKey($sub['type'], (int) $sub['id']))
+            ->values()
+            ->all();
+
+        $this->selected = array_values(array_unique(array_merge($this->selected, $keys)));
+    }
+
+    public function selectAllPendingFiltered(): void
+    {
+        if (! Auth::user()?->can('grade_submissions')) {
+            return;
+        }
+
+        $this->selected = $this->buildFilteredSubmissions()
+            ->filter(fn ($sub) => $sub['graded_at'] === null && $sub['status'] !== 'draft')
+            ->map(fn ($sub) => $this->selectionKey($sub['type'], (int) $sub['id']))
+            ->values()
+            ->all();
+    }
+
+    public function openBulkGrade(): void
+    {
+        if ($this->selected === [] || ! Auth::user()?->can('grade_submissions')) {
+            return;
+        }
+
+        $this->bulkPreset = 'full';
+        $this->bulkPercentage = 100;
+        $this->bulkFeedback = '';
+        $this->showBulkGrade = true;
+    }
+
+    public function setBulkPreset(string $value): void
+    {
+        if (! in_array($value, ['full', 'pass', 'fail', 'custom'], true)) {
+            return;
+        }
+
+        $this->bulkPreset = $value;
+        $this->bulkPercentage = match ($value) {
+            'full' => 100,
+            'pass' => 70,
+            'fail' => 0,
+            default => (float) $this->bulkPercentage,
+        };
+    }
+
+    public function applyBulkGrades(): void
+    {
+        $user = Auth::user();
+        if (! $user?->can('grade_submissions') || $this->selected === []) {
+            return;
+        }
+
+        $percentage = match ($this->bulkPreset) {
+            'full' => 100.0,
+            'pass' => 70.0,
+            'fail' => 0.0,
+            default => (float) $this->bulkPercentage,
+        };
+
+        $this->validate([
+            'bulkPercentage' => 'nullable|numeric|min:0|max:100',
+            'bulkFeedback' => 'nullable|string|max:5000',
+        ]);
+
+        if ($percentage < 0 || $percentage > 100) {
+            session()->flash('error', 'Percentage must be between 0 and 100.');
+
+            return;
+        }
+
+        $graded = 0;
+        $skipped = 0;
+
+        DB::transaction(function () use ($user, $percentage, &$graded, &$skipped) {
+            foreach ($this->selected as $key) {
+                [$type, $id] = array_pad(explode(':', $key, 2), 2, null);
+                if (! in_array($type, ['assignment', 'assessment'], true) || ! ctype_digit((string) $id)) {
+                    $skipped++;
+                    continue;
+                }
+
+                $submission = $type === 'assignment'
+                    ? AssignmentSubmission::with(['assignment.lesson', 'user'])->find((int) $id)
+                    : AssessmentAttempt::with(['assessment.lesson', 'user'])->find((int) $id);
+
+                if (! $submission) {
+                    $skipped++;
+                    continue;
+                }
+
+                try {
+                    SubmissionAccess::authorizeGrade($user, $submission);
+                } catch (\Throwable) {
+                    $skipped++;
+                    continue;
+                }
+
+                if ($type === 'assignment') {
+                    if (! in_array($submission->status, ['submitted', 'graded', 'returned'], true)) {
+                        $skipped++;
+                        continue;
+                    }
+                    $this->gradeAssignmentSubmission($submission, $percentage, $user);
+                } else {
+                    if ($submission->status !== 'completed' && ! $submission->completed_at) {
+                        $skipped++;
+                        continue;
+                    }
+                    $this->gradeAssessmentAttempt($submission, $percentage, $user);
+                }
+
+                $graded++;
+            }
+        });
+
+        TrainerSubmissionQueue::forgetCache($user);
+
+        $this->clearSelection();
+        $this->filter = 'pending';
+
+        session()->flash(
+            'message',
+            $graded > 0
+                ? "Graded {$graded} submission".($graded === 1 ? '' : 's').' at '.rtrim(rtrim(number_format($percentage, 1), '0'), '.').'%.'
+                    .($skipped > 0 ? " Skipped {$skipped}." : '')
+                : 'No submissions were graded.'.($skipped > 0 ? " Skipped {$skipped}." : '')
+        );
+    }
+
+    private function gradeAssignmentSubmission(AssignmentSubmission $submission, float $percentage, $grader): void
+    {
+        $assignment = $submission->assignment;
+        $max = (float) ($assignment->max_points ?? 100);
+        $score = round(($percentage / 100) * $max, 2);
+        $letter = LetterGrade::fromPercentage($percentage);
+
+        Grade::updateOrCreate(
+            [
+                'user_id' => $submission->user_id,
+                'course_id' => $assignment->course_id,
+                'gradeable_type' => AssignmentSubmission::class,
+                'gradeable_id' => $submission->id,
+            ],
+            [
+                'score' => $score,
+                'max_score' => $max,
+                'percentage' => $percentage,
+                'letter_grade' => $letter,
+                'feedback' => json_encode(['feedback' => $this->bulkFeedback !== '' ? $this->bulkFeedback : null, 'bulk' => true]),
+                'graded_by' => $grader->id,
+                'graded_at' => now(),
+                'is_final' => true,
+            ]
+        );
+
+        $submission->update([
+            'points_earned' => $score,
+            'feedback' => $this->bulkFeedback !== '' ? $this->bulkFeedback : $submission->feedback,
+            'status' => 'graded',
+            'graded_at' => now(),
+            'graded_by' => $grader->id,
+        ]);
+
+        $this->awardBulkXpIfNeeded($submission->user, $assignment, $percentage, null);
+    }
+
+    private function gradeAssessmentAttempt(AssessmentAttempt $attempt, float $percentage, $grader): void
+    {
+        $max = (float) $attempt->maxScore();
+        $score = round(($percentage / 100) * $max, 2);
+
+        app(AttemptGradeRecorder::class)->record(
+            $attempt,
+            $score,
+            $this->bulkFeedback !== '' ? $this->bulkFeedback : null,
+            $grader,
+            null,
+            $max,
+            ['bulk' => true],
+        );
+
+        $attempt->refresh();
+        $assessment = $attempt->assessment;
+        $answers = $attempt->answers ?? [];
+        $this->awardBulkXpIfNeeded($attempt->user, $assessment, $percentage, $answers, $attempt);
+    }
+
+    private function awardBulkXpIfNeeded($student, $gradable, float $percentage, ?array $answers, ?AssessmentAttempt $attempt = null): void
+    {
+        $xpReward = $gradable->xp_reward ?? ($gradable->lesson?->xp_reward ?? null);
+        $alreadyAwarded = ! empty($answers['xp_awarded'] ?? null);
+
+        if ($percentage < 70 || ! $xpReward || $alreadyAwarded) {
+            return;
+        }
+
+        $courseId = (int) ($gradable->course_id ?? $gradable->lesson?->module?->course_id ?? 0);
+        $lessonId = $gradable->lesson_id ? (int) $gradable->lesson_id : null;
+
+        if ($courseId > 0) {
+            app(\App\Services\PointsService::class)->awardTrackedCourseXp(
+                (int) $student->id,
+                $courseId,
+                (int) $xpReward,
+                'quiz_completed',
+                $lessonId,
+                ['source' => 'bulk_grading']
+            );
+        }
+
+        if ($attempt) {
+            $answers = $attempt->answers ?? [];
+            $answers['xp_awarded'] = true;
+            $attempt->update(['answers' => $answers]);
         }
     }
 
@@ -183,6 +460,10 @@ class Index extends Component
             });
         }
 
+        if ($this->recentDays !== '' && ctype_digit((string) $this->recentDays)) {
+            $query->where('submitted_at', '>=', now()->subDays((int) $this->recentDays));
+        }
+
         return $query->with(['assignment.course.instructor', 'user', 'grader'])->get();
     }
 
@@ -248,17 +529,25 @@ class Index extends Component
             });
         }
 
+        if ($this->recentDays !== '' && ctype_digit((string) $this->recentDays)) {
+            $since = now()->subDays((int) $this->recentDays);
+            $query->where(function ($q) use ($since) {
+                $q->where('completed_at', '>=', $since)
+                    ->orWhere(function ($inner) use ($since) {
+                        $inner->whereNull('completed_at')->where('updated_at', '>=', $since);
+                    });
+            });
+        }
+
         return $query->with(['assessment.course.instructor', 'user'])->get();
     }
 
-    public function render()
+    private function buildAllSubmissions()
     {
         $allSubmissions = collect();
 
-        // Get assignment submissions
         if ($this->submissionType === 'all' || $this->submissionType === 'assignment') {
-            $assignmentSubmissions = $this->getAssignmentSubmissions();
-            foreach ($assignmentSubmissions as $sub) {
+            foreach ($this->getAssignmentSubmissions() as $sub) {
                 $allSubmissions->push([
                     'type' => 'assignment',
                     'id' => $sub->id,
@@ -283,10 +572,8 @@ class Index extends Component
             }
         }
 
-        // Get assessment assignment submissions
         if ($this->submissionType === 'all' || $this->submissionType === 'assessment') {
-            $assessmentSubmissions = $this->getAssessmentSubmissions();
-            foreach ($assessmentSubmissions as $attempt) {
+            foreach ($this->getAssessmentSubmissions() as $attempt) {
                 $assessment = $attempt->assessment;
                 if (! $assessment) {
                     continue;
@@ -319,6 +606,37 @@ class Index extends Component
             }
         }
 
+        return $allSubmissions;
+    }
+
+    private function buildFilteredSubmissions($allSubmissions = null)
+    {
+        $allSubmissions = $allSubmissions ?? $this->buildAllSubmissions();
+
+        $filtered = match ($this->filter) {
+            'pending' => $allSubmissions->filter(fn ($sub) => $sub['graded_at'] === null && $sub['status'] !== 'draft'),
+            'graded' => $allSubmissions->filter(fn ($sub) => $sub['graded_at'] !== null),
+            'overdue' => $allSubmissions->filter(function ($sub) {
+                return $sub['due_date'] && $sub['due_date']->isPast() && $sub['graded_at'] === null && $sub['status'] !== 'draft';
+            }),
+            default => $allSubmissions,
+        };
+
+        $sorted = $filtered->sortBy(function ($sub) {
+            return match ($this->sortBy) {
+                'title' => strtolower($sub['title']),
+                'due_date' => $sub['due_date']?->timestamp ?? 0,
+                default => $sub['submitted_at']?->timestamp ?? 0,
+            };
+        });
+
+        return $this->sortOrder === 'desc' ? $sorted->reverse()->values() : $sorted->values();
+    }
+
+    public function render()
+    {
+        $allSubmissions = $this->buildAllSubmissions();
+
         $stats = [
             'total' => $allSubmissions->count(),
             'pending' => $allSubmissions->where('graded_at', null)->where('status', '!=', 'draft')->count(),
@@ -328,26 +646,7 @@ class Index extends Component
             })->count(),
         ];
 
-        $filteredSubmissions = match ($this->filter) {
-            'pending' => $allSubmissions->filter(fn ($sub) => $sub['graded_at'] === null && $sub['status'] !== 'draft'),
-            'graded' => $allSubmissions->filter(fn ($sub) => $sub['graded_at'] !== null),
-            'overdue' => $allSubmissions->filter(function ($sub) {
-                return $sub['due_date'] && $sub['due_date']->isPast() && $sub['graded_at'] === null && $sub['status'] !== 'draft';
-            }),
-            default => $allSubmissions,
-        };
-
-        $sortedSubmissions = $filteredSubmissions->sortBy(function ($sub) {
-            return match ($this->sortBy) {
-                'title' => strtolower($sub['title']),
-                'due_date' => $sub['due_date']?->timestamp ?? 0,
-                default => $sub['submitted_at']?->timestamp ?? 0,
-            };
-        });
-
-        if ($this->sortOrder === 'desc') {
-            $sortedSubmissions = $sortedSubmissions->reverse();
-        }
+        $sortedSubmissions = $this->buildFilteredSubmissions($allSubmissions);
 
         // Paginate manually
         $perPage = 15;
@@ -382,6 +681,8 @@ class Index extends Component
             'courses' => $courses,
             'camps' => $camps,
             'showCampFilter' => $showCampFilter,
+            'selectedCount' => count($this->selected),
+            'canBulkGrade' => Auth::user()?->can('grade_submissions') ?? false,
         ]);
     }
 
