@@ -39,6 +39,21 @@ class Edit extends Component
         session()->flash('message', "Assignment {$status} successfully!");
     }
 
+    public function deleteAssignment()
+    {
+        $user = Auth::user();
+        if (! $user->isAdmin() && ! ($user->isTeacher() && $this->assignment->course?->instructor_id === $user->id)) {
+            abort(403, 'You do not have permission to delete this assignment.');
+        }
+
+        $title = $this->assignment->title;
+        $this->assignment->delete();
+
+        session()->flash('message', 'Legacy assignment "'.$title.'" was deleted.');
+
+        return $this->redirect(route('assignments.index'), navigate: true);
+    }
+
     public function render()
     {
         return view('livewire.assignments.edit');

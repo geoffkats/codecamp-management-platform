@@ -1,5 +1,11 @@
 <div class="max-w-4xl mx-auto px-4 py-8 space-y-6">
 
+    @if(session()->has('message'))
+        <div class="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800 dark:border-green-800 dark:bg-green-900/20 dark:text-green-200">
+            {{ session('message') }}
+        </div>
+    @endif
+
     {{-- Header --}}
     <div class="flex items-center justify-between">
         <div>
@@ -156,6 +162,43 @@
                     Clear filters
                 </button>
             @endif
+        </div>
+    @endif
+
+    @if($isTeacher && ($legacyAssignments ?? collect())->count() > 0)
+        <div class="pt-4 space-y-3">
+            <div>
+                <h2 class="text-lg font-bold text-gray-900 dark:text-white">Legacy assignments</h2>
+                <p class="text-sm text-gray-500 dark:text-gray-400">
+                    Older assignment records that do not appear in the list above. Open or delete them here.
+                </p>
+            </div>
+            <div class="space-y-3">
+                @foreach($legacyAssignments as $legacy)
+                    <div class="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/50 dark:bg-amber-950/20 sm:flex-row sm:items-center sm:justify-between">
+                        <div class="min-w-0">
+                            <p class="font-semibold text-gray-900 dark:text-white">{{ $legacy->title }}</p>
+                            <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                                {{ $legacy->course?->title ?? 'No course' }}
+                                @if($legacy->lesson) · {{ $legacy->lesson->title }} @endif
+                                · ID #{{ $legacy->id }}
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <a href="{{ route('assignments.edit', $legacy) }}" wire:navigate
+                               class="rounded-xl border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-white dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800">
+                                Manage
+                            </a>
+                            <button type="button"
+                                    wire:click="deleteLegacyAssignment({{ $legacy->id }})"
+                                    wire:confirm="Delete legacy assignment &quot;{{ $legacy->title }}&quot;?"
+                                    class="rounded-xl bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700">
+                                Delete
+                            </button>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
         </div>
     @endif
 

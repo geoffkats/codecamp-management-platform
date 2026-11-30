@@ -93,9 +93,22 @@
             
             <div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
                 <p class="text-sm text-gray-600 dark:text-gray-400">
-                    To edit assignment content, questions, or settings, please use the full assignment editor.
+                    This is a <span class="font-semibold">legacy</span> assignment (older format). New assignments live under Assessments and appear on the main Assignments list. You can lock or delete this one here.
                 </p>
             </div>
+        </div>
+
+        <div class="mt-6 rounded-lg border border-red-200 bg-red-50 p-6 dark:border-red-900 dark:bg-red-950/30">
+            <h2 class="text-lg font-bold text-red-800 dark:text-red-300 mb-2">Delete legacy assignment</h2>
+            <p class="text-sm text-red-700 dark:text-red-400 mb-4">
+                Removes this assignment from the system ({{ $assignment->submissions()->count() }} submission{{ $assignment->submissions()->count() === 1 ? '' : 's' }}). This cannot be undone from this screen.
+            </p>
+            <button type="button"
+                    wire:click="deleteAssignment"
+                    wire:confirm="Delete legacy assignment &quot;{{ $assignment->title }}&quot;? This cannot be undone."
+                    class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">
+                Delete assignment
+            </button>
         </div>
     </div>
 </div>

@@ -4,6 +4,7 @@ namespace App\Livewire\Assignments;
 
 use App\Models\Assessment;
 use App\Models\AssessmentAttempt;
+use App\Models\Assignment;
 use App\Support\ProgramScope;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
@@ -26,6 +27,25 @@ class Index extends Component
     public function updatingSearch(): void
     {
         $this->resetPage();
+    }
+
+    public function deleteLegacyAssignment(int $assignmentId): void
+    {
+        $user = Auth::user();
+        $assignment = Assignment::with('course')->findOrFail($assignmentId);
+
+        $allowed = $user->isAdmin()
+            || $user->isSupervisor()
+            || ($user->isTeacher() && $assignment->course?->instructor_id === $user->id);
+
+        if (! $allowed) {
+            abort(403, 'You do not have permission to delete this assignment.');
+        }
+
+        $title = $assignment->title;
+        $assignment->delete();
+
+        session()->flash('message', 'Legacy assignment "'.$title.'" was deleted.');
     }
 
     public function render()
@@ -118,8 +138,28 @@ class Index extends Component
             });
         }
 
+        $legacyAssignments = collect();
+        if ($isTeacher || $clubContext) {
+            $legacyQuery = Assignment::query()->with(['course:id,title', 'lesson:id,title']);
+
+            if ($clubContext) {
+                $legacyQuery->whereHas('course.enrollments', fn ($q) => $q->whereIn('user_id', $clubStudentIds ?: [-1]));
+            } elseif ($user->hasRole('teacher') && ! $user->hasAnyRole(['admin', 'supervisor'])) {
+                $legacyQuery->whereHas('course', fn ($q) => $q->where('instructor_id', $user->id));
+            }
+
+            if ($this->search !== '') {
+                $s = $this->search;
+                $legacyQuery->where(fn ($q) => $q->where('title', 'like', "%{$s}%")
+                    ->orWhereHas('course', fn ($q2) => $q2->where('title', 'like', "%{$s}%")));
+            }
+
+            $legacyAssignments = $legacyQuery->orderByDesc('created_at')->get();
+        }
+
         return view('livewire.assignments.index', [
             'assignments' => $assignments,
+            'legacyAssignments' => $legacyAssignments,
             'isTeacher'   => $isTeacher || $clubContext,
         ]);
     }
