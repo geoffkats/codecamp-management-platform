@@ -22,7 +22,7 @@ class Index extends Component
 {
     use WithPagination;
 
-    /** Assessment types shown on the submissions page (includes quizzes, not surveys). */
+    /** Assessment types shown on the submissions page (includes learning surveys). */
     private const SUBMISSION_ASSESSMENT_TYPES = [
         'assignment',
         'quiz',
@@ -31,13 +31,20 @@ class Index extends Component
         'rubric_assessment',
         'peer_review',
         'self_assessment',
+        'survey',
+        'unit_survey',
+    ];
+
+    private const SURVEY_ASSESSMENT_TYPES = [
+        'survey',
+        'unit_survey',
     ];
 
     protected $paginationTheme = 'tailwind';
 
     public $search = '';
     public $filter = 'all'; // 'all', 'pending', 'graded', 'overdue'
-    public $submissionType = 'all'; // 'all', 'assignment', 'assessment'
+    public $submissionType = 'all'; // 'all', 'assignment', 'assessment', 'survey'
     public $courseId = null;
     public $campId = null;
     public $recentDays = ''; // '', '1', '7', '14', '30'
@@ -473,8 +480,14 @@ class Index extends Component
         $scopedStudentIds = $this->scopedStudentUserIds();
         $clubContext = ProgramScope::isClubFacilitatorContext($user);
 
+        $types = match ($this->submissionType) {
+            'survey' => self::SURVEY_ASSESSMENT_TYPES,
+            'assessment' => array_values(array_diff(self::SUBMISSION_ASSESSMENT_TYPES, self::SURVEY_ASSESSMENT_TYPES)),
+            default => self::SUBMISSION_ASSESSMENT_TYPES,
+        };
+
         $query = AssessmentAttempt::query()
-            ->whereHas('assessment', fn ($q) => $q->whereIn('assessment_type', self::SUBMISSION_ASSESSMENT_TYPES))
+            ->whereHas('assessment', fn ($q) => $q->whereIn('assessment_type', $types))
             ->where(function ($q) {
                 $q->where('status', 'completed')
                     ->orWhereNotNull('completed_at');
@@ -572,7 +585,7 @@ class Index extends Component
             }
         }
 
-        if ($this->submissionType === 'all' || $this->submissionType === 'assessment') {
+        if (in_array($this->submissionType, ['all', 'assessment', 'survey'], true)) {
             foreach ($this->getAssessmentSubmissions() as $attempt) {
                 $assessment = $attempt->assessment;
                 if (! $assessment) {
@@ -586,6 +599,7 @@ class Index extends Component
 
                 $allSubmissions->push([
                     'type' => 'assessment',
+                    'assessment_type' => $assessment->assessment_type,
                     'id' => $attempt->id,
                     'title' => $assessment->title,
                     'course' => $assessment->course,

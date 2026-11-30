@@ -15,7 +15,7 @@ class TrainerSubmissionQueue
 {
     public const CACHE_TTL_SECONDS = 60;
 
-    /** Assessment types trainers grade from the submissions queue (excludes surveys). */
+    /** Assessment types trainers grade from the submissions queue (includes learning surveys). */
     public const ASSESSMENT_TYPES = [
         'assignment',
         'quiz',
@@ -24,6 +24,8 @@ class TrainerSubmissionQueue
         'rubric_assessment',
         'peer_review',
         'self_assessment',
+        'survey',
+        'unit_survey',
     ];
 
     public static function cacheKey(User $user): string

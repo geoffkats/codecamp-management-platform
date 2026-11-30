@@ -137,7 +137,8 @@ use Illuminate\Support\Str;
                 <select wire:model.live="submissionType" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-700 dark:text-white">
                     <option value="all">All Types</option>
                     <option value="assignment">Assignments</option>
-                    <option value="assessment">Assessments</option>
+                    <option value="assessment">Assessments / Quizzes</option>
+                    <option value="survey">Learning Surveys</option>
                 </select>
             </div>
         </div>
@@ -254,8 +255,12 @@ use Illuminate\Support\Str;
                                                 {{ $sub['title'] }}
                                             </h3>
                                             @if($sub['type'] === 'assessment')
-                                                <span class="px-2 py-1 text-xs font-medium bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded-full">
-                                                    Assessment
+                                                @php
+                                                    $atype = $sub['assessment_type'] ?? 'assessment';
+                                                    $isSurvey = in_array($atype, ['survey', 'unit_survey'], true);
+                                                @endphp
+                                                <span class="px-2 py-1 text-xs font-medium {{ $isSurvey ? 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300' : 'bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300' }} rounded-full">
+                                                    {{ $isSurvey ? 'Learning Survey' : 'Assessment' }}
                                                 </span>
                                             @else
                                                 <span class="px-2 py-1 text-xs font-medium bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-full">
