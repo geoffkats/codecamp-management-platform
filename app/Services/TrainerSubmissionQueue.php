@@ -190,6 +190,8 @@ class TrainerSubmissionQueue
             'rubric_assessment' => 'Rubric',
             'peer_review' => 'Peer review',
             'self_assessment' => 'Self-assessment',
+            'survey' => 'Learning survey',
+            'unit_survey' => 'Learning survey',
             default => 'Assessment',
         };
     }
