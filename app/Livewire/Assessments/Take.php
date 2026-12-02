@@ -467,13 +467,23 @@ class Take extends Component
         }
 
         $settings = $question->settings ?? [];
-        $maxSizeKb = ((int) ($settings['max_size'] ?? 10)) * 1024;
+        $maxSizeMb = max(1, (int) ($settings['max_size'] ?? 10));
+        $maxSizeKb = min($maxSizeMb * 1024, 25600);
 
         $rules = (int) ($settings['max_files'] ?? 1) > 1
             ? ["tempFiles.{$key}.*" => "nullable|file|max:{$maxSizeKb}"]
             : ["tempFiles.{$key}" => "nullable|file|max:{$maxSizeKb}"];
 
-        $this->validate($rules);
+        try {
+            $this->validate($rules);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            unset($this->tempFiles[$key]);
+            $this->addError(
+                'submit',
+                'That file could not be uploaded. Use an allowed file type and keep it under '.$maxSizeMb.'MB.'
+            );
+            throw $e;
+        }
 
         if ($this->persistUploadedFilesForQuestion($questionId)) {
             $this->saveProgress();
@@ -603,13 +613,21 @@ class Take extends Component
         $this->persistAllFileUploadAnswers($questions);
 
         if (! $this->validateAssignmentBeforeSubmit($questions)) {
+            // Send the student to the first incomplete task so submit does not look "stuck".
+            foreach ($questions->values() as $index => $question) {
+                if (! $this->isQuestionAnswered($question)) {
+                    $this->currentQuestionIndex = $index;
+                    break;
+                }
+            }
+
             return;
         }
 
         if ($this->assessment->assessment_type === 'assignment' && $questions->isEmpty()) {
             $this->validate([
                 'submissionText' => 'nullable|string',
-                'submissionFiles.*' => 'nullable|file|max:10240',
+                'submissionFiles.*' => 'nullable|file|max:25600',
             ]);
 
             $filePaths = [];

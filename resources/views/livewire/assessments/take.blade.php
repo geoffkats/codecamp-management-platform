@@ -283,14 +283,25 @@
                         @if($allowFiles)
                         <div>
                             <flux:field label="Upload Files{{ $allowText ? ' (Optional)' : '' }}" :required="!$allowText">
-                                <flux:input type="file" wire:model="submissionFiles" multiple accept=".pdf,.doc,.docx,.txt,.zip,.rar,.jpg,.jpeg,.png,.sb3,.sb2,.sb" />
+                                <flux:input type="file" wire:model="submissionFiles" multiple accept=".pdf,.doc,.docx,.txt,.zip,.rar,.jpg,.jpeg,.png,.html,.htm,.css,.sb3,.sb2,.sb" />
+                                <flux:error name="submissionFiles" />
                                 <flux:error name="submissionFiles.*" />
                             </flux:field>
+                            <p wire:loading wire:target="submissionFiles" class="mt-2 text-sm font-medium text-orange-600 dark:text-orange-400">
+                                Uploading file… please wait before submitting.
+                            </p>
+                            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Max 25MB per file. Wait until uploading finishes, then submit.</p>
                         </div>
                         @endif
                         <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
                             <flux:button href="{{ route('assessments.show', $assessment) }}" wire:navigate variant="ghost">Cancel</flux:button>
-                            <flux:button type="submit" variant="primary">Submit Assignment</flux:button>
+                            <flux:button type="submit" variant="primary"
+                                         wire:loading.attr="disabled"
+                                         wire:target="submissionFiles,submitAssessment">
+                                <span wire:loading.remove wire:target="submissionFiles,submitAssessment">Submit Assignment</span>
+                                <span wire:loading wire:target="submissionFiles">Uploading…</span>
+                                <span wire:loading wire:target="submitAssessment">Submitting…</span>
+                            </flux:button>
                         </div>
                     </div>
                 </form>
@@ -864,13 +875,8 @@
 
         {{-- Error Message --}}
         @error('submit')
-            <div class="mb-4 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
-                <p class="text-red-800 dark:text-red-200">
-                    <svg class="w-5 h-5 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    {{ $message }}
-                </p>
+            <div class="mb-4 scroll-mt-24 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" id="submit-error">
+                {{ $message }}
             </div>
         @enderror
 

@@ -96,10 +96,10 @@ class Show extends Component
         
         $this->validate([
             'submissionText' => 'nullable|min:10',
-            'submissionFiles.*' => 'file|max:10240', // 10MB max
+            'submissionFiles.*' => 'file|max:25600', // 25MB max (matches Livewire + PHP-FPM)
         ], [
             'submissionText.min' => 'Text submission must be at least 10 characters if provided.',
-            'submissionFiles.*.max' => 'Each file must not exceed 10MB.',
+            'submissionFiles.*.max' => 'Each file must not exceed 25MB.',
         ]);
 
         $files = [];
