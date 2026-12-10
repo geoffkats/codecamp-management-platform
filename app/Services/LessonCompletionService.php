@@ -365,7 +365,10 @@ class LessonCompletionService
 
         $completedLessonIds = $this->completedLessonIds($user, $allLessonIds);
         $completedLessons = count($completedLessonIds);
-        $progressPercentage = round(($completedLessons / $totalLessons) * 100, 2);
+        $allDone = $completedLessons >= $totalLessons;
+        $progressPercentage = $allDone
+            ? 100.0
+            : round(($completedLessons / $totalLessons) * 100, 2);
 
         $enrollment = CourseEnrollment::where('user_id', $user->id)
             ->where('course_id', $course->id)
@@ -375,25 +378,26 @@ class LessonCompletionService
             return;
         }
 
-        $isCompleted = $enrollment->completed_at !== null || $completedLessons >= $totalLessons;
+        $wasComplete = $enrollment->completed_at !== null;
 
+        // Never keep 100% / completed_at when the student still has unfinished lessons.
         $enrollment->update([
-            'progress_percentage' => $isCompleted ? 100 : $progressPercentage,
+            'progress_percentage' => $progressPercentage,
             'lessons_completed' => $completedLessons,
+            'completed_at' => $allDone ? ($enrollment->completed_at ?? now()) : null,
         ]);
 
-        if ($completedLessons >= $totalLessons && ! $enrollment->completed_at) {
-            $enrollment->update([
-                'completed_at' => now(),
-                'progress_percentage' => 100,
-            ]);
-
+        if ($allDone && ! $wasComplete) {
             app(PointsService::class)->awardCourseCompletionPoints($user->id, $course->id);
 
             $badgeService = app(BadgeAwardingService::class);
             $badgeService->checkCourseCompletionBadges($user);
             $badgeService->checkLevelBadges($user);
             $badgeService->checkPointMilestoneBadges($user);
+        }
+
+        if (! $allDone && $wasComplete) {
+            app(PointsService::class)->revokeCourseCompletionPoints($user->id, $course->id);
         }
     }
 

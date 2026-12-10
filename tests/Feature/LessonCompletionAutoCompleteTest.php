@@ -191,3 +191,41 @@ it('does not complete a lesson when the quiz was submitted but not passed', func
     expect($result['completed'])->toBeFalse()
         ->and($service->isLessonCompleted($student, $lesson))->toBeFalse();
 });
+
+it('does not keep course progress at 100% when completed_at is set but lessons remain', function () {
+    [$student, $course, $lesson] = lessonWithEnrollment();
+    $service = app(LessonCompletionService::class);
+
+    $module = $lesson->module;
+    Lesson::create([
+        'course_id' => $course->id,
+        'module_id' => $module->id,
+        'title' => 'Still to finish',
+        'order_index' => 2,
+        'duration_minutes' => 15,
+        'is_locked' => false,
+    ]);
+
+    StudentLessonProgress::create([
+        'user_id' => $student->id,
+        'lesson_id' => $lesson->id,
+        'status' => 'completed',
+        'progress_percentage' => 100,
+        'started_at' => now()->subHour(),
+        'completed_at' => now()->subMinutes(10),
+    ]);
+
+    CourseEnrollment::where('user_id', $student->id)->where('course_id', $course->id)->update([
+        'progress_percentage' => 100,
+        'lessons_completed' => 1,
+        'completed_at' => now()->subDay(),
+    ]);
+
+    $service->updateCourseProgress($student, $course);
+
+    $enrollment = CourseEnrollment::where('user_id', $student->id)->where('course_id', $course->id)->first();
+
+    expect((float) $enrollment->progress_percentage)->toBe(50.0)
+        ->and((int) $enrollment->lessons_completed)->toBe(1)
+        ->and($enrollment->completed_at)->toBeNull();
+});

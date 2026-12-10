@@ -188,6 +188,39 @@ class PointsService
     }
 
     /**
+     * Remove a false course-completion XP grant and deduct those points from the leaderboard total.
+     */
+    public function revokeCourseCompletionPoints(int $userId, int $courseId): bool
+    {
+        $progress = UserProgress::query()
+            ->where('user_id', $userId)
+            ->where('course_id', $courseId)
+            ->where('type', 'course_completed')
+            ->first();
+
+        if (! $progress) {
+            return false;
+        }
+
+        return DB::transaction(function () use ($userId, $courseId, $progress) {
+            $pointsToRemove = (int) $progress->points_earned;
+            $progress->delete();
+
+            if ($pointsToRemove !== 0) {
+                $this->awardXp($userId, -abs($pointsToRemove));
+            }
+
+            Log::info('Course completion points revoked', [
+                'user_id' => $userId,
+                'course_id' => $courseId,
+                'points_removed' => $pointsToRemove,
+            ]);
+
+            return true;
+        });
+    }
+
+    /**
      * Admin XP attached to a specific course so week/month class ranks can count it.
      */
     public function awardAdminCourseXp(
