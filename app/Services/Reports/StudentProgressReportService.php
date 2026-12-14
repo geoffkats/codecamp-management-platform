@@ -17,9 +17,10 @@ use Illuminate\Support\Facades\DB;
 
 class StudentProgressReportService
 {
-    /** Assessment types counted toward progress stats (excludes assignments & surveys). */
+    /** Assessment types counted toward progress stats (excludes surveys). */
     private const GRADABLE_ASSESSMENT_TYPES = [
         'quiz',
+        'assignment',
         'pre_project_test',
         'post_project_test',
         'rubric_assessment',

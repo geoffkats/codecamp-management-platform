@@ -240,6 +240,8 @@ class LessonCompletionService
 
         $check = $this->canCompleteLesson($lesson, $user);
         if (! $check['can_complete']) {
+            $this->refreshProgressForLesson($user, $lesson);
+
             return ['completed' => false, 'already' => false, 'points' => 0, 'check' => $check];
         }
 
@@ -352,12 +354,22 @@ class LessonCompletionService
         return array_values(array_unique(array_merge($fromStudent, $fromLegacy)));
     }
 
+    public function refreshProgressForLesson(User $user, Lesson $lesson): void
+    {
+        $lesson->loadMissing('module.course');
+        $course = $lesson->module?->course ?? Course::find($lesson->course_id);
+        if ($course) {
+            $this->updateCourseProgress($user, $course);
+        }
+    }
+
     public function updateCourseProgress(User $user, Course $course): void
     {
-        $allLessonIds = Lesson::whereHas('module', function ($q) use ($course) {
+        $lessons = Lesson::whereHas('module', function ($q) use ($course) {
             $q->where('course_id', $course->id);
-        })->pluck('id')->all();
+        })->with(['assessments', 'assignments'])->get();
 
+        $allLessonIds = $lessons->pluck('id')->all();
         $totalLessons = count($allLessonIds);
         if ($totalLessons === 0) {
             return;
@@ -366,9 +378,15 @@ class LessonCompletionService
         $completedLessonIds = $this->completedLessonIds($user, $allLessonIds);
         $completedLessons = count($completedLessonIds);
         $allDone = $completedLessons >= $totalLessons;
+
+        $earned = 0.0;
+        foreach ($lessons as $lesson) {
+            $earned += $this->lessonProgressFraction($user, $lesson, $completedLessonIds);
+        }
+
         $progressPercentage = $allDone
             ? 100.0
-            : round(($completedLessons / $totalLessons) * 100, 2);
+            : min(99.99, round(($earned / $totalLessons) * 100, 2));
 
         $enrollment = CourseEnrollment::where('user_id', $user->id)
             ->where('course_id', $course->id)
@@ -476,6 +494,62 @@ class LessonCompletionService
         }
 
         return implode(', ', $messages);
+    }
+
+    /**
+     * @param  array<int>  $completedLessonIds
+     */
+    private function lessonProgressFraction(User $user, Lesson $lesson, array $completedLessonIds): float
+    {
+        if (in_array($lesson->id, $completedLessonIds, false) || in_array((int) $lesson->id, array_map('intval', $completedLessonIds), true)) {
+            return 1.0;
+        }
+
+        $quizzes = $lesson->assessments->where('assessment_type', '!=', 'assignment');
+        $assignments = $lesson->assessments->where('assessment_type', 'assignment');
+        $legacy = $lesson->assignments;
+        $total = $quizzes->count() + $assignments->count() + $legacy->count();
+
+        if ($total === 0) {
+            return 0.0;
+        }
+
+        $done = 0;
+
+        foreach ($quizzes as $quiz) {
+            $passed = $quiz->attempts()
+                ->where('user_id', $user->id)
+                ->where('status', 'completed')
+                ->where('is_passed', true)
+                ->exists();
+            if ($passed) {
+                $done++;
+            }
+        }
+
+        foreach ($assignments as $assignment) {
+            $submitted = $assignment->attempts()
+                ->where('user_id', $user->id)
+                ->where(function ($q) {
+                    $q->where('status', 'completed')->orWhereNotNull('completed_at');
+                })
+                ->exists();
+            if ($submitted) {
+                $done++;
+            }
+        }
+
+        foreach ($legacy as $assignment) {
+            $submitted = $assignment->submissions()
+                ->where('user_id', $user->id)
+                ->whereIn('status', ['submitted', 'graded', 'returned'])
+                ->exists();
+            if ($submitted) {
+                $done++;
+            }
+        }
+
+        return $done / $total;
     }
 
     private function calculateTimeSpent(int $userId, int $lessonId): int

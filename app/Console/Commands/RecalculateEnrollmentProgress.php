@@ -14,12 +14,18 @@ class RecalculateEnrollmentProgress extends Command
                             {--user= : Limit to a single user id}
                             {--course= : Limit to a single course id}
                             {--dry-run : Show mismatches without writing}
-                            {--only-false-complete : Only rows marked complete/100% while lessons remain}';
+                            {--only-false-complete : Only rows marked complete/100% while lessons remain}
+                            {--backfill-assignment-xp : Award missing assignment submission XP}';
 
     protected $description = 'Recalculate course enrollment progress from completed lessons (clears false 100% / completed_at)';
 
     public function handle(LessonCompletionService $completion): int
     {
+        if ($this->option('backfill-assignment-xp') && ! $this->option('dry-run')) {
+            $awarded = $this->backfillAssignmentXp();
+            $this->info("assignment_xp_awarded={$awarded}");
+        }
+
         $dryRun = (bool) $this->option('dry-run');
         $onlyFalse = (bool) $this->option('only-false-complete');
         $userId = $this->option('user') ? (int) $this->option('user') : null;
@@ -115,5 +121,29 @@ class RecalculateEnrollmentProgress extends Command
         $this->info(($dryRun ? 'Dry run: ' : '')."checked={$checked} changed={$changed}");
 
         return self::SUCCESS;
+    }
+
+    private function backfillAssignmentXp(): int
+    {
+        $points = app(\App\Services\PointsService::class);
+        $awarded = 0;
+
+        \App\Models\AssessmentAttempt::query()
+            ->where('status', 'completed')
+            ->whereHas('assessment', fn ($q) => $q->where('assessment_type', 'assignment'))
+            ->with('assessment.lesson.module')
+            ->orderBy('id')
+            ->chunkById(100, function ($attempts) use ($points, &$awarded) {
+                foreach ($attempts as $attempt) {
+                    if (! $attempt->assessment || ! $attempt->user_id) {
+                        continue;
+                    }
+                    if ($points->awardAssignmentSubmissionXp((int) $attempt->user_id, $attempt->assessment)) {
+                        $awarded++;
+                    }
+                }
+            });
+
+        return $awarded;
     }
 }

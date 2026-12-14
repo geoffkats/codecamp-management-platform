@@ -229,3 +229,40 @@ it('does not keep course progress at 100% when completed_at is set but lessons r
         ->and((int) $enrollment->lessons_completed)->toBe(1)
         ->and($enrollment->completed_at)->toBeNull();
 });
+
+it('shows assignment work in course progress before the lesson is fully complete', function () {
+    [$student, $course, $lesson] = lessonWithEnrollment();
+    $service = app(LessonCompletionService::class);
+
+    Assessment::factory()->create([
+        'course_id' => $course->id,
+        'lesson_id' => $lesson->id,
+        'assessment_type' => 'quiz',
+        'title' => 'Lesson quiz',
+        'passing_score' => 70,
+    ]);
+
+    $assignment = Assessment::factory()->create([
+        'course_id' => $course->id,
+        'lesson_id' => $lesson->id,
+        'assessment_type' => 'assignment',
+        'title' => 'Lesson project',
+        'xp_reward' => 40,
+    ]);
+
+    AssessmentAttempt::factory()->create([
+        'assessment_id' => $assignment->id,
+        'user_id' => $student->id,
+        'status' => 'completed',
+        'completed_at' => now(),
+        'is_passed' => false,
+    ]);
+
+    $result = $service->completeIfEligible($student, $lesson);
+
+    $enrollment = CourseEnrollment::where('user_id', $student->id)->where('course_id', $course->id)->first();
+
+    expect($result['completed'])->toBeFalse()
+        ->and((float) $enrollment->progress_percentage)->toBe(50.0)
+        ->and((int) $enrollment->lessons_completed)->toBe(0);
+});

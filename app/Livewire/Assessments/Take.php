@@ -798,6 +798,10 @@ class Take extends Component
 
     protected function tryCompleteLinkedLesson(): void
     {
+        if ($this->assessment->assessment_type === 'assignment') {
+            app(\App\Services\PointsService::class)->awardAssignmentSubmissionXp((int) Auth::id(), $this->assessment);
+        }
+
         $lesson = $this->assessment->lesson;
         if (! $lesson) {
             return;

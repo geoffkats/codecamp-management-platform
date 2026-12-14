@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Assessment;
 use App\Models\CourseEnrollment;
 use App\Models\User;
 use App\Models\UserPoint;
@@ -311,6 +312,55 @@ class PointsService
         }
 
         return $resolved = 'admin_award';
+    }
+
+    /**
+     * Award assignment XP once when a student submits the work.
+     */
+    public function awardAssignmentSubmissionXp(int $userId, Assessment $assessment): bool
+    {
+        $amount = (int) ($assessment->xp_reward ?? 0);
+        if ($amount <= 0) {
+            return false;
+        }
+
+        $alreadyAwarded = UserProgress::query()
+            ->where('user_id', $userId)
+            ->where('type', 'assignment_submitted')
+            ->where('metadata->assessment_id', $assessment->id)
+            ->exists();
+
+        if ($alreadyAwarded) {
+            return false;
+        }
+
+        $courseId = (int) ($assessment->course_id ?: $assessment->lesson?->course_id ?: $assessment->lesson?->module?->course_id ?: 0);
+        $lessonId = $assessment->lesson_id ? (int) $assessment->lesson_id : null;
+
+        if ($courseId > 0) {
+            return $this->awardTrackedCourseXp(
+                $userId,
+                $courseId,
+                $amount,
+                'assignment_submitted',
+                $lessonId,
+                ['source' => 'assignment_submit', 'assessment_id' => $assessment->id]
+            );
+        }
+
+        $this->awardXp($userId, $amount);
+
+        UserProgress::create([
+            'user_id' => $userId,
+            'course_id' => $courseId ?: null,
+            'lesson_id' => $lessonId,
+            'type' => 'assignment_submitted',
+            'points_earned' => $amount,
+            'completed_at' => now(),
+            'metadata' => ['source' => 'assignment_submit', 'assessment_id' => $assessment->id],
+        ]);
+
+        return true;
     }
 
     /**
