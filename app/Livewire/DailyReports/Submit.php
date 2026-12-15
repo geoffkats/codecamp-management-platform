@@ -175,7 +175,7 @@ class Submit extends Component
         $this->issues = array_values($this->issues);
     }
 
-    public function save()
+    public function save(bool $andAnother = false)
     {
         $this->validate($this->rules());
 
@@ -268,8 +268,40 @@ class Submit extends Component
 
         app(AttendanceService::class)->syncFromDailyReport($report, $user);
 
+        $report->loadMissing('course:id,title');
+        $courseTitle = $report->course?->title ?? 'this class';
+
+        if ($andAnother) {
+            $this->resetForNextClass();
+            session()->flash('message', "Saved {$courseTitle}. Add the next class for the same date below.");
+
+            return null;
+        }
+
         session()->flash('message', 'Daily report submitted.');
+
         return redirect()->route('dashboard');
+    }
+
+    public function saveAndAddAnother(): void
+    {
+        $this->save(andAnother: true);
+    }
+
+    private function resetForNextClass(): void
+    {
+        $this->courseId = null;
+        $this->summary = '';
+        $this->challenges = '';
+        $this->issuesText = '';
+        $this->followUpRequired = false;
+        $this->attachments = [];
+        $this->students = [];
+        $this->attendance = [['student_id' => null, 'status' => 'absent', 'reason' => '']];
+        $this->mentions = [['mentionable_type' => User::class, 'mentionable_id' => null, 'role' => 'recognition', 'note' => null]];
+        $this->issues = [['title' => '', 'description' => '', 'severity' => 'normal', 'assigned_to' => null]];
+        $this->approaches = DailyReport::emptyApproaches();
+        $this->resetValidation();
     }
 
     public function rules(): array
@@ -370,12 +402,20 @@ class Submit extends Component
 
     public function render()
     {
+        $todaysReports = DailyReport::with('course:id,title')
+            ->where('instructor_id', Auth::id())
+            ->whereDate('report_date', $this->reportDate)
+            ->orderBy('submitted_at')
+            ->get();
+
         return view('livewire.daily-reports.submit', [
             'courses' => $this->courses,
             'students' => $this->students,
             'staff'    => $this->staff,
             'camps'    => $this->camps,
             'approachOptions' => DailyReport::PEDAGOGICAL_APPROACHES,
+            'todaysReports' => $todaysReports,
+            'updatingToday' => $todaysReports->contains(fn ($report) => (int) $report->course_id === (int) $this->courseId),
             'myReports' => DailyReport::with('course:id,title')
                 ->withCount('comments')
                 ->where('instructor_id', Auth::id())

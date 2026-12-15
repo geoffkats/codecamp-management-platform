@@ -83,6 +83,9 @@
                     </p>
                     <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                         {{ $report->instructor?->name ?? 'Unknown instructor' }}
+                        @if(($report->classes_that_day ?? 1) > 1)
+                            &middot; {{ $report->classes_that_day }} classes this day
+                        @endif
                         @if($report->submitted_at)
                             &middot; Submitted at {{ $report->submitted_at->format('H:i') }}
                         @endif

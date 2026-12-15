@@ -16,16 +16,31 @@
     <div class="flex items-start justify-between">
         <div>
             <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Daily Class Report</h1>
-            <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Submit today's class summary for admin review.</p>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">One form covers every class you taught. Submit one, then add the next class for the same date.</p>
         </div>
-        <button wire:click="save"
+        <button wire:click="saveAndAddAnother"
                 class="inline-flex items-center gap-2 px-5 py-2.5 bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold rounded-xl transition-colors shadow-sm">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
             </svg>
-            Submit Report
+            Save and add another class
         </button>
     </div>
+
+    @if($todaysReports->isNotEmpty())
+        <div class="rounded-2xl border border-orange-200 bg-orange-50 p-4 dark:border-orange-900/50 dark:bg-orange-950/30">
+            <p class="text-sm font-semibold text-orange-900 dark:text-orange-200">{{ $todaysReports->count() }} {{ \Illuminate\Support\Str::plural('class', $todaysReports->count()) }} already reported for {{ \Illuminate\Support\Carbon::parse($reportDate)->format('D j M') }}</p>
+            <ul class="mt-2 space-y-1 text-sm text-orange-800 dark:text-orange-300">
+                @foreach($todaysReports as $todayReport)
+                    <li>{{ $todayReport->course?->title ?? 'Class' }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
+    @if($updatingToday)
+        <p class="text-sm text-amber-700 dark:text-amber-300">This course already has a report for this date. Submitting again updates that class report.</p>
+    @endif
 
     {{-- ── Section 1: Report Info ─────────────────────────────────── --}}
     <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm p-6">
@@ -328,13 +343,14 @@
     </div>
 
     {{-- Bottom submit --}}
-    <div class="flex justify-end pb-8">
+    <div class="flex flex-col-reverse gap-3 pb-8 sm:flex-row sm:justify-end">
         <button wire:click="save"
-                class="inline-flex items-center gap-2 px-6 py-3 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-xl transition-colors shadow-sm">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-            </svg>
-            Submit Report
+                class="inline-flex items-center justify-center gap-2 px-5 py-3 border border-gray-300 dark:border-gray-600 text-gray-800 dark:text-gray-100 font-semibold rounded-xl">
+            Submit and finish
+        </button>
+        <button wire:click="saveAndAddAnother"
+                class="inline-flex items-center justify-center gap-2 px-6 py-3 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-xl transition-colors shadow-sm">
+            Save and add another class
         </button>
     </div>
 

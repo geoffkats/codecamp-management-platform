@@ -44,7 +44,15 @@ class Index extends Component
     {
         $query = DailyReport::with(['course:id,title', 'instructor:id,name', 'camp:id,name'])
             ->withCount('comments')
+            ->addSelect([
+                'classes_that_day' => DailyReport::query()
+                    ->from('daily_reports as day_classes')
+                    ->selectRaw('count(*)')
+                    ->whereColumn('day_classes.instructor_id', 'daily_reports.instructor_id')
+                    ->whereColumn('day_classes.report_date', 'daily_reports.report_date'),
+            ])
             ->orderByDesc('report_date')
+            ->orderBy('instructor_id')
             ->orderByDesc('submitted_at');
 
         if ($this->date) {
