@@ -316,8 +316,8 @@ $podiumStyle = [
                                 {{ $place }}
                             </div>
 
-                            <div class="relative {{ $style['glow'] }} rounded-full">
-                                <x-user-avatar :user="$entry['user']" :size="$style['size']" :legend="$entry['level'] >= 101" rounded="full" class="ring-4 {{ $style['ring'] }}" />
+                            <div class="relative {{ ($entry['level'] ?? 0) >= 101 ? '' : $style['glow'].' rounded-full' }}">
+                                <x-user-avatar :user="$entry['user']" :size="$style['size']" :legend="$entry['level'] >= 101" rounded="full" @class(['ring-4 '.$style['ring'] => ($entry['level'] ?? 0) < 101]) />
                             </div>
 
                             <p class="mt-3 w-full truncate px-1 text-center text-sm font-bold text-white">

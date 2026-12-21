@@ -15,24 +15,18 @@
         'lg' => 'w-16 h-16 text-lg',
         'xl' => 'w-20 h-20 text-2xl',
     ];
-    // The sticker's clear hole is about 46% of the image and sits a little below center.
-    $legendPhotos = [
-        'xs' => 'w-7 h-7 text-[10px] translate-y-0.5',
-        'sm' => 'w-9 h-9 text-xs translate-y-1',
-        'md' => 'w-11 h-11 text-sm translate-y-1',
-        'lg' => 'w-14 h-14 text-base translate-y-1.5',
-        'xl' => 'w-[4.5rem] h-[4.5rem] text-lg translate-y-2',
-    ];
-    $frames = [
-        'xs' => 'w-14 h-14',
-        'sm' => 'w-20 h-20',
-        'md' => 'w-24 h-24',
-        'lg' => 'w-32 h-32',
-        'xl' => 'w-40 h-40',
+    // Pixel sizes, not Tailwind widths. The live CSS bundle does not include new utility classes until a rebuild.
+    $legendBox = [
+        'xs' => 56,
+        'sm' => 76,
+        'md' => 88,
+        'lg' => 120,
+        'xl' => 152,
     ];
     $sizeClass = $sizes[$size] ?? $sizes['md'];
-    $legendPhotoClass = $legendPhotos[$size] ?? $legendPhotos['md'];
-    $frameClass = $frames[$size] ?? $frames['md'];
+    $box = $legendBox[$size] ?? $legendBox['md'];
+    $photo = (int) round($box * 0.46);
+    $nudge = (int) round($box * 0.045);
     $roundClass = $rounded === 'full' ? 'rounded-full' : 'rounded-xl';
     $url = $src ?? ($user instanceof \App\Models\User ? $user->profileImageUrl() : null);
     $initials = strtoupper($user instanceof \App\Models\User
@@ -45,11 +39,11 @@
 @endphp
 
 @if($showLegend)
-    <span class="relative inline-flex shrink-0 items-center justify-center {{ $frameClass }}">
+    <span class="relative inline-flex shrink-0 items-center justify-center" style="width: {{ $box }}px; height: {{ $box }}px;">
         @if($url)
-            <img {{ $attributes->merge(['class' => "$legendPhotoClass $roundClass relative z-0 object-cover"]) }} src="{{ $url }}" alt="{{ $alt }}">
+            <img class="{{ $roundClass }} relative z-0 object-cover" style="width: {{ $photo }}px; height: {{ $photo }}px; transform: translateY({{ $nudge }}px);" src="{{ $url }}" alt="{{ $alt }}">
         @else
-            <div {{ $attributes->merge(['class' => "$legendPhotoClass $roundClass relative z-0 bg-gray-700 text-white font-bold flex items-center justify-center"]) }}>
+            <div class="{{ $roundClass }} relative z-0 bg-gray-700 text-white font-bold flex items-center justify-center" style="width: {{ $photo }}px; height: {{ $photo }}px; transform: translateY({{ $nudge }}px); font-size: {{ (int) round($photo * 0.38) }}px;">
                 {{ $initials }}
             </div>
         @endif
