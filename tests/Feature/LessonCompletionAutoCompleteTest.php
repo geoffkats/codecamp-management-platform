@@ -188,8 +188,37 @@ it('does not complete a lesson when the quiz was submitted but not passed', func
 
     $result = $service->completeIfEligible($student, $lesson);
 
+    $enrollment = CourseEnrollment::where('user_id', $student->id)->where('course_id', $course->id)->first();
+
     expect($result['completed'])->toBeFalse()
-        ->and($service->isLessonCompleted($student, $lesson))->toBeFalse();
+        ->and($service->isLessonCompleted($student, $lesson))->toBeFalse()
+        ->and((float) $enrollment->progress_percentage)->toBe(50.0)
+        ->and($enrollment->completed_at)->toBeNull();
+});
+
+it('updates course progress as soon as a quiz attempt is saved', function () {
+    [$student, $course, $lesson] = lessonWithEnrollment();
+
+    $assessment = Assessment::factory()->create([
+        'course_id' => $course->id,
+        'lesson_id' => $lesson->id,
+        'assessment_type' => 'quiz',
+        'passing_score' => 70,
+    ]);
+
+    AssessmentAttempt::factory()->create([
+        'assessment_id' => $assessment->id,
+        'user_id' => $student->id,
+        'status' => 'completed',
+        'completed_at' => now(),
+        'is_passed' => false,
+        'score' => 40,
+    ]);
+
+    $enrollment = CourseEnrollment::where('user_id', $student->id)->where('course_id', $course->id)->first();
+
+    expect((float) $enrollment->progress_percentage)->toBe(50.0)
+        ->and(app(LessonCompletionService::class)->isLessonCompleted($student, $lesson))->toBeFalse();
 });
 
 it('does not keep course progress at 100% when completed_at is set but lessons remain', function () {

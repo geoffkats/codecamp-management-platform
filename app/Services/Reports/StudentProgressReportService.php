@@ -119,7 +119,6 @@ class StudentProgressReportService
             ->selectRaw('assessment_attempts.user_id, COUNT(*) as assessments_attempted, AVG('.AssessmentAttempt::percentageSql().') as avg_assessment_score, MAX(assessment_attempts.completed_at) as last_assessment_at')
             ->whereIn('assessment_attempts.user_id', $userIds)
             ->where('assessment_attempts.status', 'completed')
-            ->whereNotNull('assessment_attempts.score')
             ->whereIn('assessments.assessment_type', self::GRADABLE_ASSESSMENT_TYPES);
 
         if ($courseId) {
@@ -149,7 +148,7 @@ class StudentProgressReportService
 
         $lessonQuery = StudentLessonProgress::query()
             ->join('lessons as metric_lesson_rows', 'metric_lesson_rows.id', '=', 'student_lesson_progress.lesson_id')
-            ->selectRaw('student_lesson_progress.user_id, COUNT(CASE WHEN student_lesson_progress.status = ? THEN 1 END) as lessons_completed, MAX(student_lesson_progress.last_accessed_at) as last_lesson_at', ['completed'])
+            ->selectRaw('student_lesson_progress.user_id, COUNT(CASE WHEN student_lesson_progress.status = ? OR student_lesson_progress.completed_at IS NOT NULL THEN 1 END) as lessons_completed, MAX(student_lesson_progress.last_accessed_at) as last_lesson_at', ['completed'])
             ->whereIn('student_lesson_progress.user_id', $userIds);
 
         if ($courseId) {
@@ -268,7 +267,10 @@ class StudentProgressReportService
             $lessonCountsByCourse = StudentLessonProgress::query()
                 ->join('lessons', 'lessons.id', '=', 'student_lesson_progress.lesson_id')
                 ->where('student_lesson_progress.user_id', $userId)
-                ->where('student_lesson_progress.status', 'completed')
+                ->where(function ($query) {
+                    $query->where('student_lesson_progress.status', 'completed')
+                        ->orWhereNotNull('student_lesson_progress.completed_at');
+                })
                 ->whereIn('lessons.course_id', $courseIds)
                 ->groupBy('lessons.course_id')
                 ->selectRaw('lessons.course_id, COUNT(*) as lessons_completed')

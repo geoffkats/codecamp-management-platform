@@ -116,13 +116,7 @@ class LessonCompletionService
         }
 
         foreach ($quizAssessments as $assessment) {
-            $bestAttempt = $assessment->attempts()
-                ->where('user_id', $user->id)
-                ->where('status', 'completed')
-                ->where('is_passed', true)
-                ->first();
-
-            if (! $bestAttempt) {
+            if (! $this->userPassedAssessment($user, $assessment)) {
                 $requirements['required_assessments'][] = [
                     'id' => $assessment->id,
                     'title' => $assessment->title,
@@ -363,15 +357,40 @@ class LessonCompletionService
         }
     }
 
+    /**
+     * Mark every lesson the student has already passed, then rewrite the course percentage
+     * from the assessments they have actually finished.
+     */
+    public function syncEnrollment(User $user, Course $course): void
+    {
+        foreach ($this->courseLessons($course) as $lesson) {
+            if ($this->isLessonCompleted($user, $lesson)) {
+                continue;
+            }
+
+            $lesson->loadMissing(['assessments', 'assignments']);
+            $hasWork = $lesson->assessments->isNotEmpty() || $lesson->assignments->isNotEmpty();
+            if (! $hasWork) {
+                continue;
+            }
+
+            if ($this->canCompleteLesson($lesson, $user)['can_complete']) {
+                $this->forceComplete($user, $lesson);
+            }
+        }
+
+        $this->updateCourseProgress($user, $course);
+    }
+
     public function updateCourseProgress(User $user, Course $course): void
     {
-        $lessons = Lesson::whereHas('module', function ($q) use ($course) {
-            $q->where('course_id', $course->id);
-        })->with(['assessments', 'assignments'])->get();
+        $lessons = $this->courseLessons($course);
 
         $allLessonIds = $lessons->pluck('id')->all();
         $totalLessons = count($allLessonIds);
-        if ($totalLessons === 0) {
+        $looseAssessments = $this->courseLevelAssessments($course);
+        $totalUnits = $totalLessons + $looseAssessments->count();
+        if ($totalUnits === 0) {
             return;
         }
 
@@ -384,9 +403,19 @@ class LessonCompletionService
             $earned += $this->lessonProgressFraction($user, $lesson, $completedLessonIds);
         }
 
+        $looseDone = 0;
+        foreach ($looseAssessments as $assessment) {
+            if ($this->userFinishedAssessment($user, $assessment)) {
+                $looseDone++;
+                $earned++;
+            }
+        }
+
+        $allDone = $allDone && $looseDone >= $looseAssessments->count();
+
         $progressPercentage = $allDone
             ? 100.0
-            : min(99.99, round(($earned / $totalLessons) * 100, 2));
+            : min(99.99, round(($earned / $totalUnits) * 100, 2));
 
         $enrollment = CourseEnrollment::where('user_id', $user->id)
             ->where('course_id', $course->id)
@@ -517,13 +546,11 @@ class LessonCompletionService
         $done = 0;
 
         foreach ($quizzes as $quiz) {
-            $passed = $quiz->attempts()
-                ->where('user_id', $user->id)
-                ->where('status', 'completed')
-                ->where('is_passed', true)
-                ->exists();
-            if ($passed) {
+            if ($this->userPassedAssessment($user, $quiz)) {
                 $done++;
+            } elseif ($this->userFinishedAssessment($user, $quiz)) {
+                // Submitted work still moves the bar. A pass is required before the lesson is complete.
+                $done += 0.5;
             }
         }
 
@@ -550,6 +577,69 @@ class LessonCompletionService
         }
 
         return $done / $total;
+    }
+
+    private function courseLessons(Course $course)
+    {
+        return Lesson::query()
+            ->where(function ($q) use ($course) {
+                $q->where('course_id', $course->id)
+                    ->orWhereHas('module', fn ($m) => $m->where('course_id', $course->id));
+            })
+            ->with(['assessments', 'assignments'])
+            ->get();
+    }
+
+    private function courseLevelAssessments(Course $course)
+    {
+        return Assessment::query()
+            ->where('course_id', $course->id)
+            ->whereNull('lesson_id')
+            ->where('assessment_type', '!=', 'survey')
+            ->where(function ($q) {
+                $q->where('is_required', true)
+                    ->orWhereIn('assessment_type', ['post_project_test', 'pre_project_test']);
+            })
+            ->get();
+    }
+
+    private function userFinishedAssessment(User $user, Assessment $assessment): bool
+    {
+        return $assessment->attempts()
+            ->where('user_id', $user->id)
+            ->where(function ($q) {
+                $q->where('status', 'completed')->orWhereNotNull('completed_at');
+            })
+            ->exists();
+    }
+
+    /**
+     * A quiz counts as passed when the attempt says so, or when the stored points
+     * already meet the passing percentage. Older rows saved is_passed incorrectly.
+     */
+    private function userPassedAssessment(User $user, Assessment $assessment): bool
+    {
+        $attempts = $assessment->attempts()
+            ->where('user_id', $user->id)
+            ->where(function ($q) {
+                $q->where('status', 'completed')->orWhereNotNull('completed_at');
+            })
+            ->get();
+
+        $passing = (float) ($assessment->passing_score ?? 70);
+
+        foreach ($attempts as $attempt) {
+            if ($attempt->is_passed) {
+                return true;
+            }
+
+            $percentage = $attempt->scorePercentage();
+            if ($percentage !== null && $percentage >= $passing) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function calculateTimeSpent(int $userId, int $lessonId): int

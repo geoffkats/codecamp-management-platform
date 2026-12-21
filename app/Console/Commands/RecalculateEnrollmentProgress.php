@@ -94,7 +94,7 @@ class RecalculateEnrollmentProgress extends Command
                     continue;
                 }
 
-                $completion->updateCourseProgress($user, $course);
+                $completion->syncEnrollment($user, $course);
                 $enrollment->refresh();
 
                 if (

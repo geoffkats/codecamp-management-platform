@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\Assessment;
 use App\Models\AssessmentAttempt;
+use App\Observers\AssessmentAttemptObserver;
 use App\Models\Assignment;
 use App\Models\AssignmentSubmission;
 use App\Models\CodeClub;
@@ -55,6 +56,8 @@ class AppServiceProvider extends AuthServiceProvider
     {
         // Set default string length to prevent MySQL key length issues
         Schema::defaultStringLength(191);
+
+        AssessmentAttempt::observe(AssessmentAttemptObserver::class);
 
         Relation::morphMap([
             'user' => User::class,
