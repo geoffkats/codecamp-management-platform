@@ -269,35 +269,55 @@ $podiumStyle = [
         </div>
 
         {{-- Kahoot-style Top 5 podium --}}
+        @php
+            $championPoints = (int) ($topFive->first()['points'] ?? 0);
+        @endphp
         @if($topFive->isNotEmpty())
-        <div class="relative overflow-hidden rounded-2xl border border-violet-400/30 shadow-2xl">
-            <div class="absolute inset-0 bg-gradient-to-b from-[#2b0b5e] via-[#46178f] to-[#1a0538]"></div>
-
-            {{-- Brand logo watermark --}}
-            <div class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.14]">
+        <style>
+            .lb-stage { position: relative; border-radius: 1.35rem; border: 1px solid rgba(251, 191, 36, .38); background: radial-gradient(ellipse at 50% 12%, #7c3aed 0%, #4c1d95 38%, #1a0538 100%); box-shadow: 0 28px 70px rgba(26, 5, 56, .45); }
+            .lb-stage-bg { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+            .lb-glow { position: absolute; left: 50%; top: 42%; width: min(560px, 86%); aspect-ratio: 1; transform: translate(-50%, -50%); background: radial-gradient(circle, rgba(255, 196, 60, .34), rgba(168, 85, 247, .12) 42%, transparent 70%); }
+            .lb-crest { position: absolute; left: 50%; top: 46%; width: min(460px, 72%); height: auto; object-fit: contain; transform: translate(-50%, -50%); opacity: .42; filter: drop-shadow(0 0 32px rgba(255, 196, 60, .8)) saturate(1.2); -webkit-mask-image: radial-gradient(circle, #000 30%, transparent 74%); mask-image: radial-gradient(circle, #000 30%, transparent 74%); }
+            svg.lb-crest { height: min(380px, 56vw); }
+            .lb-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 38%; background: linear-gradient(to top, rgba(0,0,0,.45), transparent); }
+            .lb-lockup { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 10px; }
+            .lb-lockup img { height: 46px; width: auto; max-width: 160px; object-fit: contain; filter: drop-shadow(0 6px 16px rgba(0,0,0,.45)); }
+            .lb-kicker { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; background: rgba(255,255,255,.1); color: #fde68a; font-size: 11px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; padding: 6px 12px; border: 1px solid rgba(255,255,255,.18); }
+            .lb-col { width: 96px; display: flex; flex-direction: column; align-items: center; }
+            @media (min-width: 768px) {
+                .lb-col { width: 124px; }
+                .lb-col-1 { width: 176px; }
+                .lb-col-2, .lb-col-3 { width: 142px; }
+            }
+        </style>
+        <div class="lb-stage">
+            <div class="lb-stage-bg">
+                <div class="lb-glow"></div>
                 @if($brandLogoUrl)
-                    <img src="{{ $brandLogoUrl }}" alt="{{ $appName }}" class="w-[55%] max-w-md object-contain drop-shadow-2xl">
+                    <img src="{{ $brandLogoUrl }}" alt="" class="lb-crest">
                 @else
-                    <svg class="w-56 h-56 text-white" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <svg class="lb-crest" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                         <rect x="4" y="4" width="18" height="18" rx="3" fill="#f97316"/>
                         <rect x="26" y="4" width="18" height="18" rx="3" fill="#60a5fa"/>
                         <rect x="4" y="26" width="18" height="18" rx="3" fill="#60a5fa"/>
                         <rect x="26" y="26" width="18" height="18" rx="3" fill="#f97316"/>
                     </svg>
                 @endif
+                <div class="lb-floor"></div>
             </div>
-
-            <div class="pointer-events-none absolute -top-24 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full bg-yellow-300/20 blur-3xl"></div>
-            <div class="pointer-events-none absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-black/40 to-transparent"></div>
 
             <div class="relative z-10 p-5 sm:p-8">
                 <div class="mb-6 flex flex-col items-center text-center sm:mb-8">
-                    <div class="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-yellow-200 ring-1 ring-white/20 backdrop-blur">
-                        <svg class="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
-                        Top 5 Champions
+                    <div class="lb-lockup">
+                        @if($brandLogoUrl)
+                            <img src="{{ $brandLogoUrl }}" alt="{{ $appName }}">
+                        @endif
+                        <div>
+                            <div class="lb-kicker">{{ $appName }}</div>
+                        </div>
                     </div>
                     <h2 class="text-2xl font-black tracking-tight text-white sm:text-3xl">Podium</h2>
-                    <p class="mt-1 text-sm text-violet-100/80">{{ $pointsLabel }} XP leaders</p>
+                    <p class="mt-1 text-sm text-violet-100/80">{{ $pointsLabel }} XP · first place wears the frame</p>
                 </div>
 
                 <div class="hidden sm:flex items-end justify-center gap-2 md:gap-4 lg:gap-5 min-h-[22rem] pb-2">
@@ -307,17 +327,18 @@ $podiumStyle = [
                             $style = $podiumStyle[$place];
                         @endphp
                         @if($entry)
-                        <div class="flex w-[5.5rem] md:w-28 lg:w-36 flex-col items-center {{ $style['lift'] }}">
-                            @if($place === 1)
-                            <div class="mb-1 text-3xl drop-shadow-lg" aria-hidden="true">👑</div>
-                            @endif
-
+                        @php
+                            $isLegendPlace = ($entry['level'] ?? 0) >= 101;
+                            $isChampionPlace = $championPoints > 0 && (int) $entry['points'] === $championPoints;
+                            $wearsFrame = $isLegendPlace || $isChampionPlace;
+                        @endphp
+                        <div class="lb-col lb-col-{{ $place }} {{ $style['lift'] }}">
                             <div class="mb-2 flex h-8 w-8 items-center justify-center rounded-full text-xs font-black text-white {{ $style['badge'] }} ring-2 ring-white/40">
                                 {{ $place }}
                             </div>
 
-                            <div class="relative {{ ($entry['level'] ?? 0) >= 101 ? '' : $style['glow'].' rounded-full' }}">
-                                <x-user-avatar :user="$entry['user']" :size="$style['size']" :legend="$entry['level'] >= 101" rounded="full" @class(['ring-4 '.$style['ring'] => ($entry['level'] ?? 0) < 101]) />
+                            <div class="relative {{ $wearsFrame ? '' : $style['glow'].' rounded-full' }}">
+                                <x-user-avatar :user="$entry['user']" :size="$style['size']" :legend="$wearsFrame" rounded="full" @class(['ring-4 '.$style['ring'] => ! $wearsFrame]) />
                             </div>
 
                             <p class="mt-3 w-full truncate px-1 text-center text-sm font-bold text-white">
@@ -340,12 +361,17 @@ $podiumStyle = [
 
                 <div class="sm:hidden space-y-3">
                     @foreach($topFive as $entry)
-                    @php $style = $podiumStyle[$entry['rank']] ?? $podiumStyle[5]; @endphp
+                    @php
+                        $style = $podiumStyle[$entry['rank']] ?? $podiumStyle[5];
+                        $isLegendPlace = ($entry['level'] ?? 0) >= 101;
+                        $isChampionPlace = $championPoints > 0 && (int) $entry['points'] === $championPoints;
+                        $wearsFrame = $isLegendPlace || $isChampionPlace;
+                    @endphp
                     <div class="flex items-center gap-3 rounded-xl bg-white/10 p-3 ring-1 ring-white/15 backdrop-blur">
                         <div class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-sm font-black text-white {{ $style['badge'] }}">
                             {{ $entry['rank'] }}
                         </div>
-                        <x-user-avatar :user="$entry['user']" size="sm" :legend="$entry['level'] >= 101" rounded="full" class="ring-2 {{ $style['ring'] }}" />
+                        <x-user-avatar :user="$entry['user']" size="sm" :legend="$wearsFrame" rounded="full" @class(['ring-2 '.$style['ring'] => ! $wearsFrame]) />
                         <div class="min-w-0 flex-1">
                             <p class="truncate font-bold text-white">{{ $entry['user']->name }}</p>
                             <p class="text-xs text-violet-100/70">Lv {{ $entry['level'] }} · {{ $entry['levelName'] }}</p>
@@ -385,6 +411,8 @@ $podiumStyle = [
                     $isMe = Auth::id() === $userPoint->user_id;
                     $isTop5 = $entry->rank <= 5;
                     $isLegend = ($entry->level ?? 0) >= 101;
+                    $isChampion = $championPoints > 0 && (int) $entry->points === $championPoints;
+                    $wearsFrame = $isLegend || $isChampion;
                     $rankColors = [
                         1 => 'bg-gradient-to-br from-yellow-300 to-amber-500',
                         2 => 'bg-gradient-to-br from-slate-200 to-slate-500',
@@ -393,7 +421,7 @@ $podiumStyle = [
                         5 => 'bg-gradient-to-br from-violet-400 to-purple-800',
                     ];
                 @endphp
-                <div class="flex items-center gap-3 sm:gap-4 px-4 sm:px-5 py-3.5 transition {{ $isLegend ? 'bg-gradient-to-r from-orange-50 via-amber-50 to-fuchsia-50 shadow-[0_0_28px_rgba(234,88,12,0.45)] dark:from-orange-950/50 dark:via-amber-950/30 dark:to-fuchsia-950/40' : ($isMe ? 'bg-orange-50 dark:bg-orange-950/30' : 'hover:bg-gray-50 dark:hover:bg-gray-800/50') }} {{ $isMe ? 'border-l-4 border-orange-600' : '' }}">
+                <div class="flex items-center gap-3 sm:gap-4 px-4 sm:px-5 py-3.5 transition {{ $isMe && ! $isLegend && ! $isChampion ? 'bg-orange-50 dark:bg-orange-950/30' : 'hover:bg-gray-50 dark:hover:bg-gray-800/50' }}" @if($isLegend) style="background: linear-gradient(90deg, rgba(255,237,213,.95), rgba(253,242,248,.9)); box-shadow: inset 4px 0 0 #ea580c, 0 0 24px rgba(234,88,12,.28);" @elseif($isChampion) style="background: linear-gradient(90deg, rgba(254,243,199,.95), rgba(255,255,255,0)); box-shadow: inset 4px 0 0 #f59e0b;" @endif>
                     <div class="w-10 flex-shrink-0 flex justify-center">
                         @if($isTop5)
                         <div class="w-7 h-7 rounded-full {{ $rankColors[$entry->rank] }} text-white text-xs font-black flex items-center justify-center">
@@ -404,15 +432,18 @@ $podiumStyle = [
                         @endif
                     </div>
 
-                    <x-user-avatar :user="$userPoint->user" size="sm" :legend="$isLegend" />
+                    <x-user-avatar :user="$userPoint->user" size="sm" :legend="$wearsFrame" />
 
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center gap-2 flex-wrap">
                             <p class="font-bold text-sm text-gray-900 dark:text-white truncate">
                                 {{ $userPoint->user->name ?? 'Student' }}
                             </p>
+                            @if($isChampion)
+                            <span class="text-[10px] font-black px-1.5 py-0.5 rounded text-white" style="background: linear-gradient(90deg, #f59e0b, #ea580c);">1ST</span>
+                            @endif
                             @if($isLegend)
-                            <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-gradient-to-r from-orange-500 to-fuchsia-500 text-white">LEGEND</span>
+                            <span class="text-[10px] font-black px-1.5 py-0.5 rounded text-white" style="background: linear-gradient(90deg, #ea580c, #c026d3);">LEGEND</span>
                             @endif
                             @if($isMe)
                             <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-600 text-white">YOU</span>
