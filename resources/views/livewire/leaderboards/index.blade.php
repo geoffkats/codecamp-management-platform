@@ -317,7 +317,7 @@ $podiumStyle = [
                             </div>
 
                             <div class="relative {{ $style['glow'] }} rounded-full">
-                                <x-user-avatar :user="$entry['user']" :size="$style['size']" rounded="full" class="ring-4 {{ $style['ring'] }}" />
+                                <x-user-avatar :user="$entry['user']" :size="$style['size']" :legend="$entry['level'] >= 101" rounded="full" class="ring-4 {{ $style['ring'] }}" />
                             </div>
 
                             <p class="mt-3 w-full truncate px-1 text-center text-sm font-bold text-white">
@@ -345,7 +345,7 @@ $podiumStyle = [
                         <div class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-sm font-black text-white {{ $style['badge'] }}">
                             {{ $entry['rank'] }}
                         </div>
-                        <x-user-avatar :user="$entry['user']" size="sm" rounded="full" class="ring-2 {{ $style['ring'] }}" />
+                        <x-user-avatar :user="$entry['user']" size="sm" :legend="$entry['level'] >= 101" rounded="full" class="ring-2 {{ $style['ring'] }}" />
                         <div class="min-w-0 flex-1">
                             <p class="truncate font-bold text-white">{{ $entry['user']->name }}</p>
                             <p class="text-xs text-violet-100/70">Lv {{ $entry['level'] }} · {{ $entry['levelName'] }}</p>
@@ -384,6 +384,7 @@ $podiumStyle = [
                     $userPoint = $entry->userPoint;
                     $isMe = Auth::id() === $userPoint->user_id;
                     $isTop5 = $entry->rank <= 5;
+                    $isLegend = ($entry->level ?? 0) >= 101;
                     $rankColors = [
                         1 => 'bg-gradient-to-br from-yellow-300 to-amber-500',
                         2 => 'bg-gradient-to-br from-slate-200 to-slate-500',
@@ -392,7 +393,7 @@ $podiumStyle = [
                         5 => 'bg-gradient-to-br from-violet-400 to-purple-800',
                     ];
                 @endphp
-                <div class="flex items-center gap-3 sm:gap-4 px-4 sm:px-5 py-3.5 transition {{ $isMe ? 'bg-orange-50 dark:bg-orange-950/30 border-l-4 border-orange-600' : 'hover:bg-gray-50 dark:hover:bg-gray-800/50' }}">
+                <div class="flex items-center gap-3 sm:gap-4 px-4 sm:px-5 py-3.5 transition {{ $isLegend ? 'bg-gradient-to-r from-orange-50 via-amber-50 to-fuchsia-50 shadow-[0_0_28px_rgba(234,88,12,0.45)] dark:from-orange-950/50 dark:via-amber-950/30 dark:to-fuchsia-950/40' : ($isMe ? 'bg-orange-50 dark:bg-orange-950/30' : 'hover:bg-gray-50 dark:hover:bg-gray-800/50') }} {{ $isMe ? 'border-l-4 border-orange-600' : '' }}">
                     <div class="w-10 flex-shrink-0 flex justify-center">
                         @if($isTop5)
                         <div class="w-7 h-7 rounded-full {{ $rankColors[$entry->rank] }} text-white text-xs font-black flex items-center justify-center">
@@ -403,13 +404,16 @@ $podiumStyle = [
                         @endif
                     </div>
 
-                    <x-user-avatar :user="$userPoint->user" size="sm" />
+                    <x-user-avatar :user="$userPoint->user" size="sm" :legend="$isLegend" />
 
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center gap-2 flex-wrap">
                             <p class="font-bold text-sm text-gray-900 dark:text-white truncate">
                                 {{ $userPoint->user->name ?? 'Student' }}
                             </p>
+                            @if($isLegend)
+                            <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-gradient-to-r from-orange-500 to-fuchsia-500 text-white">LEGEND</span>
+                            @endif
                             @if($isMe)
                             <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-600 text-white">YOU</span>
                             @endif

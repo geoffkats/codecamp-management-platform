@@ -135,6 +135,54 @@ class BadgeAwardingService
                 $this->awardBadge($user, $badge);
             }
         }
+
+        if ($userLevel >= 101) {
+            $this->grantLegendLoot($user);
+        }
+    }
+
+    /**
+     * Level 101 opens the Legend frame and every active badge, without paying each badge's XP again.
+     */
+    public function grantLegendLoot(User $user): void
+    {
+        $points = $user->points;
+        if (! $points || ! \App\Support\LevelSystem::isLegend($points->total_points)) {
+            return;
+        }
+
+        $legend = Badge::query()->firstOrCreate(
+            ['slug' => 'legend'],
+            [
+                'name' => 'Legend',
+                'description' => 'Reached level 101. The frame, the leaderboard glow, and every badge are yours.',
+                'icon' => 'star',
+                'color' => '#EA580C',
+                'criteria' => ['type' => 'legend', 'level' => 101],
+                'points_reward' => 0,
+                'is_active' => true,
+            ]
+        );
+
+        $owned = $user->badges()->pluck('badges.id');
+        $missing = Badge::query()->where('is_active', true)->pluck('id')->diff($owned);
+        if ($missing->isEmpty()) {
+            return;
+        }
+
+        $now = now();
+        try {
+            $user->badges()->attach(
+                $missing->mapWithKeys(fn ($id) => [$id => ['earned_at' => $now]])->all()
+            );
+        } catch (\Illuminate\Database\QueryException $e) {
+            return;
+        }
+
+        if ($missing->contains($legend->id)) {
+            app(NotificationService::class)->notifyBadgeEarned($user, $legend);
+            event(new \App\Events\BadgeEarned($user, $legend));
+        }
     }
 
     /**

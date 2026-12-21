@@ -40,6 +40,12 @@ class LevelSystem
         return max(1, (int) floor($xp / self::XP_PER_LEVEL) + 1);
     }
 
+    /** Level 101 (10,000 XP) is the Legend unlock. The Legend title itself starts at 10,001 XP. */
+    public static function isLegend(int|float|null $xp): bool
+    {
+        return self::levelForXp($xp) >= 101;
+    }
+
     /**
      * @return array{min: int, max: int, name: string, color: string, hex: string, tier: int}
      */

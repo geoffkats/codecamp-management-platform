@@ -116,6 +116,11 @@ class User extends Authenticatable
         return $this->hasOne(UserPoint::class);
     }
 
+    public function isLegend(): bool
+    {
+        return \App\Support\LevelSystem::isLegend($this->points?->total_points ?? 0);
+    }
+
     public function kudosReceived()
     {
         return $this->hasMany(PeerKudo::class, 'to_user_id');

@@ -33,6 +33,10 @@ class PointsService
             $user->setRelation('points', $points);
         }
 
+        if (LevelSystem::isLegend($points->total_points)) {
+            app(BadgeAwardingService::class)->grantLegendLoot($user);
+        }
+
         return $points;
     }
 
