@@ -1,4 +1,5 @@
 <div class="p-6 space-y-6">
+    <livewire:rewards.open-case />
     <div class="rounded-2xl border border-indigo-100/70 dark:border-slate-700/60 bg-gradient-to-r from-indigo-50 via-blue-50 to-slate-50 dark:from-slate-900 dark:via-slate-900/70 dark:to-slate-900 shadow-sm">
         <div class="p-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div class="space-y-2">

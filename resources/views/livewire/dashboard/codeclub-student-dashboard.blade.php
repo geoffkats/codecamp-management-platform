@@ -1,5 +1,6 @@
 <div class="max-w-6xl mx-auto py-8 px-4 space-y-6">
     <livewire:attendance.morning-check-in-prompt />
+    <livewire:rewards.open-case />
     <div class="rounded-2xl bg-gradient-to-r from-blue-700 to-indigo-700 text-white p-6">
         <p class="text-xs font-semibold uppercase tracking-widest text-blue-100">Code Club</p>
         <h1 class="text-2xl font-extrabold mt-1">Welcome, {{ $user->name }}</h1>

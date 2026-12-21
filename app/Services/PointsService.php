@@ -17,10 +17,14 @@ class PointsService
     /**
      * Award raw XP and keep level/rank in sync. Preferred entry point for all XP grants.
      */
-    public function awardXp(User|int $user, int $amount, bool $refreshUser = true): UserPoint
+    public function awardXp(User|int $user, int $amount, bool $refreshUser = true, bool $applyMultiplier = true): UserPoint
     {
         $user = $user instanceof User ? $user : User::findOrFail($user);
         $points = $this->ensureUserPoints($user);
+
+        if ($applyMultiplier && $amount > 0) {
+            $amount = $this->applyActiveMultiplier($points, $amount);
+        }
 
         if ($amount !== 0) {
             $points->increment('total_points', $amount);
@@ -38,6 +42,18 @@ class PointsService
         }
 
         return $points;
+    }
+
+    private function applyActiveMultiplier(UserPoint $points, int $amount): int
+    {
+        $multiplier = (float) ($points->xp_multiplier ?? 0);
+        $expires = $points->multiplier_expires_at;
+
+        if ($multiplier <= 1 || ! $expires || $expires->isPast()) {
+            return $amount;
+        }
+
+        return (int) max($amount, round($amount * $multiplier));
     }
 
     /**

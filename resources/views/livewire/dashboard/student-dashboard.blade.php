@@ -22,6 +22,7 @@
 
 <div class="mx-auto w-full max-w-7xl space-y-5 px-4 py-5 sm:px-6">
     <livewire:attendance.morning-check-in-prompt />
+    <livewire:rewards.open-case />
 
     {{-- Hero --}}
     <section class="overflow-hidden rounded-3xl bg-orange-500 text-white shadow-sm">

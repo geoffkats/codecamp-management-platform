@@ -274,15 +274,15 @@ $podiumStyle = [
         @endphp
         @if($topFive->isNotEmpty())
         <style>
-            .lb-stage { position: relative; border-radius: 1.35rem; border: 1px solid rgba(251, 191, 36, .38); background: radial-gradient(ellipse at 50% 12%, #7c3aed 0%, #4c1d95 38%, #1a0538 100%); box-shadow: 0 28px 70px rgba(26, 5, 56, .45); }
+            .lb-stage { position: relative; border-radius: 1.35rem; border: 1px solid rgba(251, 191, 36, .38); background: #1a0538; box-shadow: 0 28px 70px rgba(26, 5, 56, .45); }
             .lb-stage-bg { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
-            .lb-glow { position: absolute; left: 50%; top: 42%; width: min(560px, 86%); aspect-ratio: 1; transform: translate(-50%, -50%); background: radial-gradient(circle, rgba(255, 196, 60, .34), rgba(168, 85, 247, .12) 42%, transparent 70%); }
-            .lb-crest { position: absolute; left: 50%; top: 46%; width: min(460px, 72%); height: auto; object-fit: contain; transform: translate(-50%, -50%); opacity: .42; filter: drop-shadow(0 0 32px rgba(255, 196, 60, .8)) saturate(1.2); -webkit-mask-image: radial-gradient(circle, #000 30%, transparent 74%); mask-image: radial-gradient(circle, #000 30%, transparent 74%); }
-            svg.lb-crest { height: min(380px, 56vw); }
-            .lb-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 38%; background: linear-gradient(to top, rgba(0,0,0,.45), transparent); }
-            .lb-lockup { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 10px; }
+            .lb-spot { position: absolute; left: 50%; top: 48%; width: min(320px, 48%); aspect-ratio: 1; transform: translate(-50%, -50%); background: radial-gradient(circle, rgba(255, 214, 120, .2), transparent 68%); }
+            .lb-vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 46%, transparent 0%, rgba(12, 4, 28, .35) 52%, rgba(8, 2, 18, .82) 100%); }
+            .lb-crest { position: absolute; left: 50%; top: 8%; width: min(240px, 36%); height: auto; object-fit: contain; transform: translateX(-50%); opacity: .045; filter: none; }
+            svg.lb-crest { height: 120px; }
+            .lb-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 34%; background: linear-gradient(to top, rgba(0,0,0,.5), transparent); }
+            .lb-lockup { display: flex; align-items: center; justify-content: center; margin-bottom: 8px; }
             .lb-lockup img { height: 46px; width: auto; max-width: 160px; object-fit: contain; filter: drop-shadow(0 6px 16px rgba(0,0,0,.45)); }
-            .lb-kicker { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; background: rgba(255,255,255,.1); color: #fde68a; font-size: 11px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; padding: 6px 12px; border: 1px solid rgba(255,255,255,.18); }
             .lb-col { width: 96px; display: flex; flex-direction: column; align-items: center; }
             @media (min-width: 768px) {
                 .lb-col { width: 124px; }
@@ -292,7 +292,8 @@ $podiumStyle = [
         </style>
         <div class="lb-stage">
             <div class="lb-stage-bg">
-                <div class="lb-glow"></div>
+                <div class="lb-spot"></div>
+                <div class="lb-vignette"></div>
                 @if($brandLogoUrl)
                     <img src="{{ $brandLogoUrl }}" alt="" class="lb-crest">
                 @else
@@ -308,14 +309,11 @@ $podiumStyle = [
 
             <div class="relative z-10 p-5 sm:p-8">
                 <div class="mb-6 flex flex-col items-center text-center sm:mb-8">
+                    @if($brandLogoUrl)
                     <div class="lb-lockup">
-                        @if($brandLogoUrl)
-                            <img src="{{ $brandLogoUrl }}" alt="{{ $appName }}">
-                        @endif
-                        <div>
-                            <div class="lb-kicker">{{ $appName }}</div>
-                        </div>
+                        <img src="{{ $brandLogoUrl }}" alt="{{ $appName }}">
                     </div>
+                    @endif
                     <h2 class="text-2xl font-black tracking-tight text-white sm:text-3xl">Podium</h2>
                     <p class="mt-1 text-sm text-violet-100/80">{{ $pointsLabel }} XP · the top 5 each wear a frame</p>
                 </div>
