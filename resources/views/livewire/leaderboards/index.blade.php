@@ -283,7 +283,32 @@ $podiumStyle = [
             .lb-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 34%; background: linear-gradient(to top, rgba(0,0,0,.5), transparent); }
             .lb-lockup { display: flex; align-items: center; justify-content: center; margin-bottom: 8px; }
             .lb-lockup img { height: 46px; width: auto; max-width: 160px; object-fit: contain; filter: drop-shadow(0 6px 16px rgba(0,0,0,.45)); }
-            .lb-col { width: 96px; display: flex; flex-direction: column; align-items: center; }
+            .lb-col { width: 96px; display: flex; flex-direction: column; align-items: center; position: relative; }
+            .lb-hex { width: 34px; height: 38px; margin-bottom: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900; color: #fff; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+            .lb-hex-1 { background: linear-gradient(160deg, #fff7d6, #f59e0b 46%, #92400e); filter: drop-shadow(0 0 8px rgba(255, 196, 60, .9)); }
+            .lb-hex-2 { background: linear-gradient(160deg, #f8fafc, #94a3b8 48%, #334155); filter: drop-shadow(0 0 8px rgba(186, 230, 253, .8)); }
+            .lb-hex-3 { background: linear-gradient(160deg, #ffedd5, #f97316 48%, #9a3412); filter: drop-shadow(0 0 8px rgba(251, 146, 60, .8)); }
+            .lb-hex-4 { background: linear-gradient(160deg, #e0f2fe, #38bdf8 48%, #1d4ed8); filter: drop-shadow(0 0 8px rgba(56, 189, 248, .75)); }
+            .lb-hex-5 { background: linear-gradient(160deg, #f3e8ff, #a855f7 48%, #6b21a8); filter: drop-shadow(0 0 8px rgba(192, 132, 252, .8)); }
+            .lb-avatar { position: relative; }
+            .lb-cast { position: absolute; left: 50%; bottom: 6%; width: 72%; height: 22px; transform: translateX(-50%); border-radius: 999px; filter: blur(8px); z-index: 0; }
+            .lb-cast-1 { background: rgba(255, 196, 60, .8); }
+            .lb-cast-2 { background: rgba(186, 230, 253, .75); }
+            .lb-cast-3 { background: rgba(251, 146, 60, .75); }
+            .lb-cast-4 { background: rgba(56, 189, 248, .7); }
+            .lb-cast-5 { background: rgba(192, 132, 252, .75); }
+            .lb-float { animation: lb-bob 3.2s ease-in-out infinite; }
+            .lb-xp { margin-top: 8px; padding: 4px 10px; border-radius: 999px; background: rgba(0,0,0,.42); border: 1px solid rgba(255,255,255,.16); color: #fde68a; font-weight: 900; font-size: 13px; }
+            .lb-block { position: relative; overflow: hidden; border-top: 1px solid rgba(255,255,255,.35); box-shadow: inset 0 12px 18px rgba(255,255,255,.2), inset 0 -22px 28px rgba(0,0,0,.32); }
+            .lb-block-1::before { content: ""; position: absolute; top: 0; bottom: 0; width: 38%; left: -40%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.55), transparent); animation: lb-sheen 4.8s ease-in-out infinite; }
+            .lb-sparks { position: absolute; left: 50%; top: 22%; width: min(540px, 72%); height: 42%; transform: translateX(-50%); }
+            .lb-sparks span { position: absolute; bottom: 0; width: 3px; height: 3px; border-radius: 999px; background: #fde68a; animation: lb-rise 6.5s linear infinite; }
+            @keyframes lb-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+            @keyframes lb-sheen { 0%, 58% { left: -45%; } 100% { left: 130%; } }
+            @keyframes lb-rise { 0% { transform: translateY(0); opacity: 0; } 18% { opacity: .85; } 100% { transform: translateY(-170px); opacity: 0; } }
+            @media (prefers-reduced-motion: reduce) {
+                .lb-float, .lb-block-1::before, .lb-sparks span { animation: none; }
+            }
             @media (min-width: 768px) {
                 .lb-col { width: 124px; }
                 .lb-col-1 { width: 176px; }
@@ -305,6 +330,11 @@ $podiumStyle = [
                     </svg>
                 @endif
                 <div class="lb-floor"></div>
+                <div class="lb-sparks" aria-hidden="true">
+                    @foreach([18, 28, 36, 44, 52, 61, 70, 78] as $i => $left)
+                        <span style="left: {{ $left }}%; animation-delay: {{ $i * 0.7 }}s; background: {{ $i % 2 ? '#fde68a' : '#fdba74' }};"></span>
+                    @endforeach
+                </div>
             </div>
 
             <div class="relative z-10 p-5 sm:p-8">
@@ -325,27 +355,31 @@ $podiumStyle = [
                             $style = $podiumStyle[$place];
                         @endphp
                         @if($entry)
+                        @php
+                            $nameParts = preg_split('/\s+/', trim($entry['user']->name ?? 'Student')) ?: [];
+                            $podiumName = $nameParts[0] ?? 'Student';
+                            if (count($nameParts) > 1) {
+                                $podiumName .= ' '.mb_substr(end($nameParts), 0, 1).'.';
+                            }
+                        @endphp
                         <div class="lb-col lb-col-{{ $place }} {{ $style['lift'] }}">
-                            <div class="mb-2 flex h-8 w-8 items-center justify-center rounded-full text-xs font-black text-white {{ $style['badge'] }} ring-2 ring-white/40">
-                                {{ $place }}
-                            </div>
+                            <div class="lb-hex lb-hex-{{ $place }}">{{ $place }}</div>
 
-                            <div class="relative">
+                            <div class="lb-avatar {{ $place === 1 ? 'lb-float' : '' }}">
+                                <span class="lb-cast lb-cast-{{ $place }}"></span>
                                 <x-user-avatar :user="$entry['user']" :size="$style['size']" :frame="$place" :legend="false" rounded="full" />
                             </div>
 
-                            <p class="mt-3 w-full truncate px-1 text-center text-sm font-bold text-white">
-                                {{ $entry['user']->name ?? 'Student' }}
+                            <p class="mt-3 w-full truncate px-1 text-center text-sm font-bold text-white" title="{{ $entry['user']->name ?? 'Student' }}">
+                                {{ $podiumName }}
                             </p>
                             <p class="text-[11px] font-semibold text-violet-100/80">
                                 Lv {{ $entry['level'] }} · {{ $entry['levelName'] }}
                             </p>
-                            <p class="mt-0.5 text-sm font-black text-yellow-300">
-                                {{ number_format($entry['points']) }} XP
-                            </p>
+                            <p class="lb-xp">{{ number_format($entry['points']) }} XP</p>
 
-                            <div class="mt-4 w-full {{ $style['h'] }} rounded-t-2xl bg-gradient-to-b {{ $style['bar'] }} flex flex-col items-center justify-end pb-4 ring-1 ring-white/20 {{ $style['glow'] }}">
-                                <span class="text-4xl font-black text-white/95 drop-shadow">{{ $style['label'] }}</span>
+                            <div class="lb-block {{ $place === 1 ? 'lb-block-1' : '' }} mt-3 w-full {{ $style['h'] }} rounded-t-2xl bg-gradient-to-b {{ $style['bar'] }} flex flex-col items-center justify-end pb-4">
+                                <span class="relative z-10 text-4xl font-black text-white/95 drop-shadow">{{ $style['label'] }}</span>
                             </div>
                         </div>
                         @endif
@@ -354,14 +388,19 @@ $podiumStyle = [
 
                 <div class="sm:hidden space-y-3">
                     @foreach($topFive as $entry)
-                    @php $style = $podiumStyle[$entry['rank']] ?? $podiumStyle[5]; @endphp
+                    @php
+                        $style = $podiumStyle[$entry['rank']] ?? $podiumStyle[5];
+                        $nameParts = preg_split('/\s+/', trim($entry['user']->name ?? 'Student')) ?: [];
+                        $podiumName = $nameParts[0] ?? 'Student';
+                        if (count($nameParts) > 1) {
+                            $podiumName .= ' '.mb_substr(end($nameParts), 0, 1).'.';
+                        }
+                    @endphp
                     <div class="flex items-center gap-3 rounded-xl bg-white/10 p-3 ring-1 ring-white/15 backdrop-blur">
-                        <div class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-sm font-black text-white {{ $style['badge'] }}">
-                            {{ $entry['rank'] }}
-                        </div>
+                        <div class="lb-hex lb-hex-{{ $entry['rank'] }} shrink-0">{{ $entry['rank'] }}</div>
                         <x-user-avatar :user="$entry['user']" size="sm" :frame="$entry['rank']" :legend="false" rounded="full" />
                         <div class="min-w-0 flex-1">
-                            <p class="truncate font-bold text-white">{{ $entry['user']->name }}</p>
+                            <p class="truncate font-bold text-white" title="{{ $entry['user']->name }}">{{ $podiumName }}</p>
                             <p class="text-xs text-violet-100/70">Lv {{ $entry['level'] }} · {{ $entry['levelName'] }}</p>
                         </div>
                         <div class="text-right">
