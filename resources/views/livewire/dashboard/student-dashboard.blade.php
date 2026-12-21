@@ -82,7 +82,7 @@
                         <div class="h-full rounded-full {{ $dailyXpPct >= 100 ? 'bg-emerald-300' : 'bg-white' }}" style="width: {{ $dailyXpPct }}%"></div>
                     </div>
                 </div>
-                <a href="{{ route('leaderboards.index', ['period' => 'weekly']) }}" wire:navigate class="rounded-2xl bg-white/15 px-3 py-3 transition hover:bg-white/25 sm:px-4">
+                <a href="{{ route('leaderboards.index', array_filter(['period' => 'weekly', 'campId' => $campLeaderboard['campId'] ?? null])) }}" wire:navigate class="rounded-2xl bg-white/15 px-3 py-3 transition hover:bg-white/25 sm:px-4">
                     <p class="text-[11px] font-semibold uppercase tracking-wide text-orange-100">This week</p>
                     <p class="text-2xl font-extrabold leading-tight">#{{ $leaderboardPosition['rank'] }}</p>
                     <p class="text-[11px] text-orange-100">of {{ $leaderboardPosition['total'] }} in class</p>
@@ -264,7 +264,7 @@
                 <section class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
                     <div class="mb-3 flex items-center justify-between">
                         <h2 class="font-bold text-gray-900 dark:text-white">Class board</h2>
-                        <a href="{{ route('leaderboards.index', array_filter(['period' => 'weekly', 'campId' => $campLeaderboard['campId'] ?? null])) }}" wire:navigate class="text-sm font-medium text-orange-600 hover:underline dark:text-orange-400">Full board</a>
+                        <a href="{{ route('leaderboards.index') }}" wire:navigate class="text-sm font-medium text-orange-600 hover:underline dark:text-orange-400">Full board</a>
                     </div>
                     <p class="-mt-2 mb-3 text-xs text-gray-500 dark:text-zinc-400">{{ $campLeaderboard['campName'] }} · XP this week</p>
                     <ol class="space-y-1">

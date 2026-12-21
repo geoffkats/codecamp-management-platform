@@ -201,21 +201,16 @@ $podiumStyle = [
             @endif
             @endif
 
-            @unless($isStaff)
+            @if($academyWide)
             <div class="rounded-lg border border-orange-200 dark:border-orange-900/50 bg-orange-50 dark:bg-orange-950/20 px-4 py-3">
-                <p class="text-[10px] font-bold uppercase tracking-widest text-orange-700 dark:text-orange-300 mb-1">Your class board</p>
-                @if($selectedCourseTitle)
-                    <p class="text-sm font-bold text-gray-900 dark:text-white">{{ $selectedCourseTitle }}</p>
-                @elseif($courses->isNotEmpty())
-                    <p class="text-sm font-bold text-gray-900 dark:text-white">{{ $courses->first()->title }}</p>
-                @else
-                    <p class="text-sm text-gray-600 dark:text-gray-300">No active class enrollment found.</p>
-                @endif
-                @if($courses->count() > 1)
+                <p class="text-[10px] font-bold uppercase tracking-widest text-orange-700 dark:text-orange-300 mb-1">Academy board</p>
+                <p class="text-sm font-bold text-gray-900 dark:text-white">{{ $selectedCourseTitle ?: ($period === 'all' ? 'All students · all time' : 'All students') }}</p>
+                @if($courses->isNotEmpty())
                 <div class="mt-3">
-                    <label class="block text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-1.5">Switch course</label>
+                    <label class="block text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-1.5">Narrow to a course</label>
                     <select wire:model.live="courseId"
                             class="w-full sm:max-w-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-600 outline-none">
+                        <option value="">All students</option>
                         @foreach($courses as $course)
                         <option value="{{ $course->id }}">{{ $course->title }}</option>
                         @endforeach
@@ -223,7 +218,7 @@ $podiumStyle = [
                 </div>
                 @endif
             </div>
-            @endunless
+            @endif
 
             <div class="flex flex-col lg:flex-row lg:items-center gap-3">
                 <div class="flex flex-wrap gap-2">
@@ -246,7 +241,7 @@ $podiumStyle = [
                     </button>
                     @endforeach
                 </div>
-                @if($search || $campId || $clubId || ($isStaff && $courseId) || $period !== 'all' || $leaderboardType !== 'overall')
+                @if($search || $campId || $clubId || $courseId || $period !== 'all' || $leaderboardType !== 'overall')
                 <button wire:click="clearFilters" class="text-xs text-gray-400 hover:text-red-500 underline lg:ml-2">Reset</button>
                 @endif
             </div>
@@ -256,14 +251,17 @@ $podiumStyle = [
                     <span class="mx-1">·</span>
                 @endif
                 @if($usesScopedXp)
-                    Rankings use <strong>{{ $pointsLabel }} XP</strong> from the class they are in now.
-                    Finishing an old course or going back to a previous one does not count here.
-                    Career totals still appear as a smaller number on each row.
+                    @if($courseId || $campId)
+                        Rankings use <strong>{{ $pointsLabel }} XP</strong> from the class they are in now.
+                        Finishing an old course or going back to a previous one does not count here.
+                        Career totals still appear as a smaller number on each row.
+                    @else
+                        Rankings use <strong>{{ $pointsLabel }} XP</strong> for every student in the academy.
+                    @endif
+                @elseif($courseId || $campId)
+                    All Time is career XP for this class.
                 @else
-                    All Time is career XP across every course.
-                    @unless($isStaff)
-                        This Week and This Month stay inside your current camp and class.
-                    @endunless
+                    All Time ranks every student in the academy by career XP.
                 @endif
             </p>
         </div>

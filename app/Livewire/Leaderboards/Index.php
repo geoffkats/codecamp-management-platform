@@ -39,16 +39,7 @@ class Index extends Component
 
     public function mount(): void
     {
-        $user = Auth::user();
         $this->normalizeFilters();
-
-        if ($user?->isStudent()) {
-            $this->lockStudentClassScope($user);
-
-            if (! request()->has('period')) {
-                $this->period = 'weekly';
-            }
-        }
     }
 
     public const LEVELS = [
@@ -72,6 +63,13 @@ class Index extends Component
     public function filterByPeriod(string $period): void
     {
         $this->period = $period;
+
+        if (Auth::user()?->isStudent() && $period === 'all') {
+            $this->campId = null;
+            $this->courseId = null;
+            $this->clubId = null;
+        }
+
         $this->resetPage();
     }
 
@@ -118,8 +116,7 @@ class Index extends Component
         if ($user?->isStudent()) {
             $this->campId = null;
             $this->courseId = null;
-            $this->period = 'weekly';
-            $this->lockStudentClassScope($user);
+            $this->period = 'all';
         } else {
             $this->campId = null;
             $this->courseId = null;
@@ -135,10 +132,6 @@ class Index extends Component
 
         $currentUser = Auth::user();
         $isStaff = $currentUser && ! $currentUser->isStudent();
-
-        if ($currentUser?->isStudent()) {
-            $this->lockStudentClassScope($currentUser);
-        }
 
         $campId = $this->nullableInt($this->campId);
         $courseId = $this->nullableInt($this->courseId);
@@ -269,6 +262,8 @@ class Index extends Component
             'selectedCourseTitle' => $courseId
                 ? ($courses->firstWhere('id', $courseId)?->title ?? Course::query()->find($courseId)?->title)
                 : null,
+            'academyWide' => $currentUser?->isStudent()
+                && ! in_array($currentUser->studentProfile?->program_type ?? 'codecamp', ['codeclub', 'ict'], true),
             'brandLogoUrl' => $brandLogo ? asset('storage/' . $brandLogo) : null,
             'appName' => cache()->remember('app_name', 86400, fn () => \App\Models\SystemSetting::get('app_name', config('app.name'))),
         ]);
@@ -309,23 +304,6 @@ class Index extends Component
         }
 
         if ($currentUser?->isStudent()) {
-            $programType = $currentUser->studentProfile?->program_type ?? 'codecamp';
-
-            if (in_array($programType, ['codeclub', 'ict'], true)) {
-                return;
-            }
-
-            $courseIds = $this->studentCourseIds($currentUser, $campId);
-            if ($courseIds === []) {
-                // Their camp has ended (or they have no class yet), so fall back to
-                // the wider board rather than showing them an empty leaderboard.
-                return;
-            }
-
-            $q->whereHas('enrollments', fn ($e) => $e
-                ->stillRanking()
-                ->whereIn('course_id', $courseIds));
-
             return;
         }
 
@@ -419,38 +397,6 @@ class Index extends Component
         return $this->period !== 'all';
     }
 
-    private function lockStudentClassScope($user): void
-    {
-        $programType = $user->studentProfile?->program_type ?? 'codecamp';
-        if (in_array($programType, ['codeclub', 'ict'], true)) {
-            return;
-        }
-
-        $camp = $user->currentCamp();
-        $this->campId = $camp ? (int) $camp->id : null;
-
-        $allowed = $this->studentCourseIds($user, $this->nullableInt($this->campId));
-
-        if ($allowed === []) {
-            // Camp is over (or they have no class yet): put them on the
-            // all-time career board instead of an empty class board.
-            $this->campId = null;
-            $this->courseId = null;
-            $this->period = 'all';
-
-            return;
-        }
-
-        if ($this->courseId && ! in_array((int) $this->courseId, $allowed, true)) {
-            $this->courseId = null;
-        }
-
-        // Always pin students onto a real enrolled class board.
-        if (! $this->courseId) {
-            $this->courseId = (int) $allowed[0];
-        }
-    }
-
     private function scopeCaption($courses, ?int $campId, ?int $courseId): ?string
     {
         $parts = [];
@@ -470,6 +416,13 @@ class Index extends Component
         }
 
         if ($parts === []) {
+            $user = Auth::user();
+            $programType = $user?->studentProfile?->program_type ?? 'codecamp';
+
+            if ($user?->isStudent() && ! in_array($programType, ['codeclub', 'ict'], true)) {
+                return 'Every student in the academy · career XP';
+            }
+
             return null;
         }
 
