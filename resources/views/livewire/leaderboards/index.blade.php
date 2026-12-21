@@ -317,7 +317,7 @@ $podiumStyle = [
                         </div>
                     </div>
                     <h2 class="text-2xl font-black tracking-tight text-white sm:text-3xl">Podium</h2>
-                    <p class="mt-1 text-sm text-violet-100/80">{{ $pointsLabel }} XP · first place wears the frame</p>
+                    <p class="mt-1 text-sm text-violet-100/80">{{ $pointsLabel }} XP · the top 5 each wear a frame</p>
                 </div>
 
                 <div class="hidden sm:flex items-end justify-center gap-2 md:gap-4 lg:gap-5 min-h-[22rem] pb-2">
@@ -327,18 +327,13 @@ $podiumStyle = [
                             $style = $podiumStyle[$place];
                         @endphp
                         @if($entry)
-                        @php
-                            $isLegendPlace = ($entry['level'] ?? 0) >= 101;
-                            $isChampionPlace = $championPoints > 0 && (int) $entry['points'] === $championPoints;
-                            $wearsFrame = $isLegendPlace || $isChampionPlace;
-                        @endphp
                         <div class="lb-col lb-col-{{ $place }} {{ $style['lift'] }}">
                             <div class="mb-2 flex h-8 w-8 items-center justify-center rounded-full text-xs font-black text-white {{ $style['badge'] }} ring-2 ring-white/40">
                                 {{ $place }}
                             </div>
 
-                            <div class="relative {{ $wearsFrame ? '' : $style['glow'].' rounded-full' }}">
-                                <x-user-avatar :user="$entry['user']" :size="$style['size']" :legend="$wearsFrame" rounded="full" @class(['ring-4 '.$style['ring'] => ! $wearsFrame]) />
+                            <div class="relative">
+                                <x-user-avatar :user="$entry['user']" :size="$style['size']" :frame="$place" :legend="false" rounded="full" />
                             </div>
 
                             <p class="mt-3 w-full truncate px-1 text-center text-sm font-bold text-white">
@@ -361,17 +356,12 @@ $podiumStyle = [
 
                 <div class="sm:hidden space-y-3">
                     @foreach($topFive as $entry)
-                    @php
-                        $style = $podiumStyle[$entry['rank']] ?? $podiumStyle[5];
-                        $isLegendPlace = ($entry['level'] ?? 0) >= 101;
-                        $isChampionPlace = $championPoints > 0 && (int) $entry['points'] === $championPoints;
-                        $wearsFrame = $isLegendPlace || $isChampionPlace;
-                    @endphp
+                    @php $style = $podiumStyle[$entry['rank']] ?? $podiumStyle[5]; @endphp
                     <div class="flex items-center gap-3 rounded-xl bg-white/10 p-3 ring-1 ring-white/15 backdrop-blur">
                         <div class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-sm font-black text-white {{ $style['badge'] }}">
                             {{ $entry['rank'] }}
                         </div>
-                        <x-user-avatar :user="$entry['user']" size="sm" :legend="$wearsFrame" rounded="full" @class(['ring-2 '.$style['ring'] => ! $wearsFrame]) />
+                        <x-user-avatar :user="$entry['user']" size="sm" :frame="$entry['rank']" :legend="false" rounded="full" />
                         <div class="min-w-0 flex-1">
                             <p class="truncate font-bold text-white">{{ $entry['user']->name }}</p>
                             <p class="text-xs text-violet-100/70">Lv {{ $entry['level'] }} · {{ $entry['levelName'] }}</p>
@@ -412,7 +402,9 @@ $podiumStyle = [
                     $isTop5 = $entry->rank <= 5;
                     $isLegend = ($entry->level ?? 0) >= 101;
                     $isChampion = $championPoints > 0 && (int) $entry->points === $championPoints;
-                    $wearsFrame = $isLegend || $isChampion;
+                    $frameRank = ($entry->rank >= 1 && $entry->rank <= 5 && (int) $entry->points > 0)
+                        ? (int) $entry->rank
+                        : ($isLegend ? 1 : null);
                     $rankColors = [
                         1 => 'bg-gradient-to-br from-yellow-300 to-amber-500',
                         2 => 'bg-gradient-to-br from-slate-200 to-slate-500',
@@ -432,7 +424,7 @@ $podiumStyle = [
                         @endif
                     </div>
 
-                    <x-user-avatar :user="$userPoint->user" size="sm" :legend="$wearsFrame" />
+                    <x-user-avatar :user="$userPoint->user" size="sm" :frame="$frameRank" :legend="false" />
 
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center gap-2 flex-wrap">

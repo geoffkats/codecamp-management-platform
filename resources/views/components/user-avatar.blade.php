@@ -5,6 +5,7 @@
     'size' => 'md',
     'rounded' => 'xl',
     'legend' => null,
+    'frame' => null,
 ])
 
 @php
@@ -36,9 +37,13 @@
     $showLegend = $legend === null
         ? ($user instanceof \App\Models\User && $user->isLegend())
         : (bool) $legend;
+    $frameRank = is_numeric($frame) ? (int) $frame : 0;
+    if ($frameRank < 1 || $frameRank > 5) {
+        $frameRank = $showLegend ? 1 : 0;
+    }
 @endphp
 
-@if($showLegend)
+@if($frameRank > 0)
     <span class="relative inline-flex shrink-0 items-center justify-center" style="width: {{ $box }}px; height: {{ $box }}px;">
         @if($url)
             <img class="{{ $roundClass }} relative z-0 object-cover" style="width: {{ $photo }}px; height: {{ $photo }}px; transform: translateY({{ $nudge }}px);" src="{{ $url }}" alt="{{ $alt }}">
@@ -47,7 +52,7 @@
                 {{ $initials }}
             </div>
         @endif
-        <img src="{{ asset('images/legend-frame.png') }}" alt="" class="pointer-events-none absolute inset-0 z-10 h-full w-full">
+        <img src="{{ asset('images/frames/rank-'.$frameRank.'.png') }}" alt="" class="pointer-events-none absolute inset-0 z-10 h-full w-full">
     </span>
 @elseif($url)
     <img {{ $attributes->merge(['class' => "$sizeClass $roundClass object-cover"]) }} src="{{ $url }}" alt="{{ $alt }}">
