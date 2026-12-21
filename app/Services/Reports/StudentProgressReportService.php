@@ -8,7 +8,9 @@ use App\Models\Course;
 use App\Models\CourseEnrollment;
 use App\Models\StudentLessonProgress;
 use App\Models\StudentProfile;
+use App\Models\User;
 use App\Models\UserProgress;
+use App\Services\LessonCompletionService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -95,6 +97,8 @@ class StudentProgressReportService
         if (empty($userIds)) {
             return [];
         }
+
+        $this->repairCompletedEnrollments($userIds);
 
         $enrollmentQuery = CourseEnrollment::query()
             ->selectRaw('user_id, COUNT(*) as courses_enrolled, AVG(CASE WHEN completed_at IS NOT NULL THEN 100 ELSE COALESCE(progress_percentage, 0) END) as avg_progress')
@@ -241,6 +245,7 @@ class StudentProgressReportService
         }
 
         $userId = (int) $profile->user_id;
+        $this->repairCompletedEnrollments([$userId]);
         $summary = $this->getListMetricsForUsers([$userId])[$userId] ?? [
             'courses_enrolled' => 0,
             'completion_rate' => 0,
@@ -340,6 +345,89 @@ class StudentProgressReportService
             'badges' => $badges,
             'recentActivity' => $recentActivity,
         ];
+    }
+
+    /**
+     * A finished student can still show an old percentage, often around 10%,
+     * because the enrollment row was never rewritten after the last lesson.
+     * When every lesson is done, write the real percentage before the table reads it.
+     *
+     * @param  array<int>|null  $userIds
+     */
+    public function repairCompletedEnrollments(?array $userIds = null): int
+    {
+        $userIds = $userIds === null
+            ? null
+            : array_values(array_unique(array_filter(array_map('intval', $userIds))));
+
+        if ($userIds === []) {
+            return 0;
+        }
+
+        $userFilter = '';
+        $finishedFilter = '';
+        $bindings = [];
+        if ($userIds !== null) {
+            $marks = implode(',', array_fill(0, count($userIds), '?'));
+            $userFilter = " AND e.user_id IN ({$marks})";
+            $finishedFilter = " AND user_id IN ({$marks})";
+            $bindings = [...$userIds, ...$userIds, ...$userIds];
+        }
+
+        $rows = DB::select("
+            SELECT e.user_id, e.course_id
+            FROM course_enrollments e
+            INNER JOIN (
+                SELECT course_id, COUNT(*) AS total_lessons
+                FROM lessons
+                WHERE deleted_at IS NULL
+                GROUP BY course_id
+            ) lesson_totals
+                ON lesson_totals.course_id = e.course_id
+                AND lesson_totals.total_lessons > 0
+            INNER JOIN (
+                SELECT user_id, course_id, COUNT(DISTINCT lesson_id) AS done_lessons
+                FROM (
+                    SELECT slp.user_id, l.course_id, slp.lesson_id
+                    FROM student_lesson_progress slp
+                    INNER JOIN lessons l ON l.id = slp.lesson_id AND l.deleted_at IS NULL
+                    WHERE (slp.status = 'completed' OR slp.completed_at IS NOT NULL)
+                      {$finishedFilter}
+                    UNION
+                    SELECT lp.user_id, l.course_id, lp.lesson_id
+                    FROM lesson_progress lp
+                    INNER JOIN lessons l ON l.id = lp.lesson_id AND l.deleted_at IS NULL
+                    WHERE lp.is_completed = 1
+                      {$finishedFilter}
+                ) finished
+                GROUP BY user_id, course_id
+            ) finished_counts
+                ON finished_counts.user_id = e.user_id
+                AND finished_counts.course_id = e.course_id
+            WHERE (e.completed_at IS NULL OR COALESCE(e.progress_percentage, 0) < 100)
+              AND finished_counts.done_lessons >= lesson_totals.total_lessons
+              {$userFilter}
+        ", $bindings);
+
+        if ($rows === []) {
+            return 0;
+        }
+
+        $service = app(LessonCompletionService::class);
+        $repaired = 0;
+
+        foreach ($rows as $row) {
+            $user = User::query()->find($row->user_id);
+            $course = Course::query()->find($row->course_id);
+            if (! $user || ! $course) {
+                continue;
+            }
+
+            $service->updateCourseProgress($user, $course);
+            $repaired++;
+        }
+
+        return $repaired;
     }
 
     private function buildFilteredStudentsQuery(array $filters): Builder
