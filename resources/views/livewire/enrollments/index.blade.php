@@ -46,6 +46,10 @@
             <div class="space-y-4">
                 @foreach($enrollments as $enrollment)
                     @php
+                        $course = $enrollment->course;
+                        if (! $course) {
+                            continue;
+                        }
                         $progress = number_format($enrollment->progress_percentage ?? 0, 0);
                         $statusLabel = 'Not started';
                         if ($enrollment->completed_at) {
@@ -57,14 +61,14 @@
                     <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
                         <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                             <div class="space-y-1">
-                                <h2 class="text-base font-semibold text-gray-900 dark:text-white">{{ $enrollment->course->title }}</h2>
-                                <p class="text-xs text-gray-500 dark:text-gray-400">Instructor: {{ $enrollment->course->instructor->name }}</p>
+                                <h2 class="text-base font-semibold text-gray-900 dark:text-white">{{ $course->title }}</h2>
+                                <p class="text-xs text-gray-500 dark:text-gray-400">Instructor: {{ $course->instructor->name ?? 'Code Academy' }}</p>
                                 <div class="flex flex-wrap items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
                                     <span>Progress: {{ $progress }}%</span>
                                     <span>Status: {{ $statusLabel }}</span>
                                 </div>
                             </div>
-                            <flux:button href="{{ route('courses.learn', $enrollment->course) }}" variant="primary" size="sm" wire:navigate>
+                            <flux:button href="{{ route('courses.learn', $course) }}" variant="primary" size="sm" wire:navigate>
                                 Continue
                             </flux:button>
                         </div>

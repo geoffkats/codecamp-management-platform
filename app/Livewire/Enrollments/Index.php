@@ -57,7 +57,8 @@ class Index extends Component
 
         $query = CourseEnrollment::where('user_id', Auth::id())
             ->with(['course' => function ($q) {
-                $q->with(['instructor', 'modules', 'lessons']);
+                $q->select('id', 'title', 'slug', 'instructor_id')
+                    ->with('instructor:id,name');
             }]);
 
         // Search
