@@ -1,5 +1,4 @@
 <div class="p-6 space-y-6">
-    <livewire:rewards.open-case />
     <div class="rounded-2xl border border-indigo-100/70 dark:border-slate-700/60 bg-gradient-to-r from-indigo-50 via-blue-50 to-slate-50 dark:from-slate-900 dark:via-slate-900/70 dark:to-slate-900 shadow-sm">
         <div class="p-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div class="space-y-2">
@@ -11,7 +10,8 @@
                     {{ $studentProfile?->school?->name ?? 'School not assigned' }} · {{ $studentProfile?->class_grade ?? 'Class not set' }}
                 </p>
             </div>
-            <div class="flex flex-wrap gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+                <livewire:rewards.open-case />
                 <a href="{{ route('enrollments.index') }}" wire:navigate class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium">My Modules</a>
                 <a href="{{ route('assessments.index') }}" wire:navigate class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium">Internal Tests</a>
                 <a href="{{ route('certificates.index') }}" wire:navigate class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-medium">Certificates</a>

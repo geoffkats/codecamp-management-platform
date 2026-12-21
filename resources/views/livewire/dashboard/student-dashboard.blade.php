@@ -22,7 +22,6 @@
 
 <div class="mx-auto w-full max-w-7xl space-y-5 px-4 py-5 sm:px-6">
     <livewire:attendance.morning-check-in-prompt />
-    <livewire:rewards.open-case />
 
     {{-- Hero --}}
     <section class="overflow-hidden rounded-3xl bg-orange-500 text-white shadow-sm">
@@ -44,12 +43,15 @@
                         @endif
                     </p>
                 </div>
+                <div class="flex flex-wrap items-center gap-3">
+                    <livewire:rewards.open-case />
                 <div class="flex items-center gap-3 rounded-2xl bg-white/15 px-4 py-3 ring-1 ring-white/20">
                     <span class="flex size-12 items-center justify-center rounded-xl bg-white text-xl font-black text-orange-600">{{ $levelInfo['level'] }}</span>
                     <div>
                         <p class="text-xs font-semibold uppercase tracking-wide text-orange-100">Level {{ $levelInfo['level'] }}</p>
                         <p class="text-lg font-extrabold leading-tight">{{ $levelInfo['name'] }}</p>
                     </div>
+                </div>
                 </div>
             </div>
 

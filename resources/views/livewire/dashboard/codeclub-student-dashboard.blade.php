@@ -1,7 +1,8 @@
 <div class="max-w-6xl mx-auto py-8 px-4 space-y-6">
     <livewire:attendance.morning-check-in-prompt />
-    <livewire:rewards.open-case />
     <div class="rounded-2xl bg-gradient-to-r from-blue-700 to-indigo-700 text-white p-6">
+        <div class="flex items-start justify-between gap-4">
+        <div>
         <p class="text-xs font-semibold uppercase tracking-widest text-blue-100">Code Club</p>
         <h1 class="text-2xl font-extrabold mt-1">Welcome, {{ $user->name }}</h1>
         @if($club)
@@ -19,6 +20,9 @@
         @else
             <p class="text-blue-100 mt-2">You are not enrolled in an active club yet. Contact your facilitator.</p>
         @endif
+        </div>
+        <livewire:rewards.open-case />
+        </div>
     </div>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
